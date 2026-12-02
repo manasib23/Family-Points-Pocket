@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,8 +11,6 @@ import { spendStatus } from "@/lib/spend-unlocks";
 import { syncCredits } from "@/lib/activity";
 import { bigInput } from "./page";
 
-const barColor = { used: "bg-good", partial: "bg-good", unused: "bg-muted-foreground/30" };
-const textColor = { used: "text-good", partial: "text-foreground", unused: "text-muted-foreground" };
 const DOLLAR_KEYS = ["southwest", "shops"];
 const STATUS_KEYS = ["hyatt_explorist", "ihg_diamond", "swa_alist"];
 const goodThrough = (end: string) => `Dec 31, ${end.slice(0, 4)}`;
@@ -64,75 +62,99 @@ export function SpendUnlocks({ cards, d }: { cards: Card[]; d: FamilyData }) {
   }
   if (!reserve.length) return null;
 
-  const statusRows = STATUS_KEYS.map((key) => ({
-    rule: baseRules.find((r) => r.key === key)!,
-    cells: reserve.filter((c) => !isHidden(d, c.id, key)).map((card) => ({ card, rule: rulesFor(card, key).at(-1) })).filter((c): c is { card: Card; rule: CreditRule } => !!c.rule),
-  })).filter((r) => r.cells.length);
+  const shown = (key: string) => reserve.filter((c) => !isHidden(d, c.id, key));
+  type Line = { id: string; name: string; sub: string; value: string; cell: (card: Card) => ReactNode };
+  const lines: Line[] = [];
 
-  return <section className="space-y-4">
-    <div>
-      <h2 className="text-2xl">$75K spend perks</h2>
-      <p className="text-base text-muted-foreground">Spend $75K on one Reserve in a calendar year. Each unlock lasts through the next year.</p>
-    </div>
-    {DOLLAR_KEYS.map((key) => {
-      const base = baseRules.find((r) => r.key === key)!;
-      const shown = reserve.filter((c) => !isHidden(d, c.id, key));
-      if (!shown.length) return null;
-      return <div key={key} className="tile p-4">
-        <div className="flex items-baseline justify-between gap-2">
-          <h3 className="text-xl">{base.name}</h3>
-          <span className="text-lg font-bold">{money(base.amount)}</span>
-        </div>
-        <div className={`mt-3 grid gap-3 ${shown.length > 1 ? "sm:grid-cols-2" : ""}`}>
-          {shown.map((card) => {
-            const data = d.spend.get(card.id);
-            const s = spendStatus(data?.txs ?? [], currentYear, data?.stored ?? [], today);
-            const windows = rulesFor(card, key);
-            return <div key={card.id} className="space-y-2 rounded-2xl border border-border p-3">
-              <span className="text-lg font-bold">{cardLabel(card, d)}</span>
-              {windows.map((rule) => {
-                const st = creditState(card, rule, d.usage);
-                const full = fullValue(rule);
-                const u = usageStatus(st.used, full);
-                return <div key={rule.unlockYear}>
-                  <p className={`text-lg font-bold ${textColor[u]}`}>Earned {rule.unlockYear} · through {rule.unlockYear! + 1} — {usedMoney(st.used)} of {money(full)} used</p>
-                  <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={st.used} aria-valuemax={full}>
-                    <div className={`h-full ${barColor[u]}`} style={{ width: `${Math.max(u === "unused" ? 100 : 0, Math.min(100, (st.used / full) * 100))}%`, opacity: u === "unused" ? 0.35 : 1 }} />
-                  </div>
-                  <p className="mt-1 text-base">Good through {goodThrough(rule.expiresOn ?? `${rule.unlockYear! + 1}-12-31`)}</p>
-                </div>;
-              })}
-              {s.status === "in_progress" && <div>
-                <p className="flex items-center gap-2 text-lg font-bold"><Lock className="size-5 shrink-0" /> {money(Math.floor(s.total))} of $75,000 spent in {currentYear}</p>
-                <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={`${cardLabel(card, d)} yearly spend`} aria-valuemin={0} aria-valuemax={75000} aria-valuenow={Math.min(75000, s.total)}><div className="h-full bg-primary" style={{ width: `${Math.min(100, s.total / 750)}%` }} /></div>
-                <p className="mt-1 text-base">{money(Math.ceil(75000 - s.total))} to go · {s.daysLeft} day{s.daysLeft === 1 ? "" : "s"} left</p>
-                <p className="text-sm text-muted-foreground">Purchases count toward $75K. Returns don't lower your progress.</p>
-              </div>}
-              {s.status === "close_call" && <div className="space-y-2 rounded-xl bg-warn-soft p-3">
-                <p className="text-base font-bold text-warn">Too close to call. Check the Southwest credit on your Chase Benefits page.</p>
-                <Button disabled={busy === card.id} className="min-h-12 w-full whitespace-normal text-lg" onClick={() => confirmThisYear(card)}>Chase shows I unlocked it</Button>
-              </div>}
-              {key === "southwest" && <button className="text-base text-primary underline" onClick={() => { setSelected(card); setYear(String(currentYear)); setDate(""); }}>Confirm an unlock from Chase</button>}
-            </div>;
-          })}
-        </div>
+  // Progress toward $75K this year, per card.
+  lines.push({
+    id: "progress", name: `$75K spend in ${currentYear}`, sub: "Purchases count. Returns don't lower your progress.", value: "",
+    cell: (card) => {
+      const data = d.spend.get(card.id);
+      const s = spendStatus(data?.txs ?? [], currentYear, data?.stored ?? [], today);
+      if (s.status === "unlocked") return <span className="text-sm font-bold text-good">Unlocked ✓</span>;
+      if (s.status === "close_call") return <div className="space-y-1.5">
+        <span className="block text-sm font-semibold text-warn">Too close to call</span>
+        <button disabled={busy === card.id} onClick={() => confirmThisYear(card)} className="h-9 rounded-md bg-[#ebeef4] px-3 text-sm font-semibold text-[#3a4a66] disabled:opacity-60">Chase shows unlocked</button>
       </div>;
-    })}
-    {statusRows.map((row) => <div key={row.rule.key} className="tile p-4">
-      <h3 className="text-xl">{row.rule.name}</h3>
-      <ul className="mt-2 divide-y divide-border">
-        {row.cells.map(({ card, rule }) => {
-          const on = creditState(card, rule, d.usage).left <= 0;
-          return <li key={card.id} className="flex min-h-14 items-center justify-between gap-3 py-1">
-            <span className="min-w-0"><span className="block text-lg">{cardLabel(card, d)}</span><span className="block text-sm text-muted-foreground">Good through {goodThrough(rule.expiresOn ?? `${rule.unlockYear! + 1}-12-31`)}</span></span>
-            <button disabled={busy === card.id + rule.key} onClick={() => toggle(card, rule, !on)} aria-pressed={on}
-              className={`h-12 min-w-32 shrink-0 rounded-xl border-2 px-4 text-lg font-bold ${on ? "border-good/30 bg-good-soft text-good" : "border-warn/30 bg-warn-soft text-warn"}`}>
-              {on ? "On ✓" : "Turn on"}
-            </button>
-          </li>;
-        })}
-      </ul>
-    </div>)}
+      return <div>
+        <span className="flex items-center gap-1.5 text-sm font-medium"><Lock className="size-3.5 shrink-0" aria-hidden /> {money(Math.floor(s.total))} / $75,000</span>
+        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#e6eaf0]" role="progressbar" aria-label={`${cardLabel(card, d)} yearly spend`} aria-valuemin={0} aria-valuemax={75000} aria-valuenow={Math.min(75000, s.total)}>
+          <div className="h-full rounded-full bg-good" style={{ width: `${Math.min(100, s.total / 750)}%` }} />
+        </div>
+        <span className="mt-1 block text-xs text-muted-foreground">{s.daysLeft} day{s.daysLeft === 1 ? "" : "s"} left · <button className="text-primary underline" onClick={() => { setSelected(card); setYear(String(currentYear)); setDate(""); }}>Confirm from Chase</button></span>
+      </div>;
+    },
+  });
+
+  // Dollar credits: one row per credit per unlock year.
+  for (const key of DOLLAR_KEYS) {
+    const cardsForKey = shown(key);
+    if (!cardsForKey.length) continue;
+    const base = baseRules.find((r) => r.key === key)!;
+    const years = [...new Set(cardsForKey.flatMap((c) => rulesFor(c, key).map((r) => r.unlockYear!)))].sort();
+    for (const y of years) lines.push({
+      id: `${key}:${y}`, name: `${base.name} · ${y} unlock`, sub: `Good through Dec 31, ${y + 1}`, value: money(base.amount),
+      cell: (card) => {
+        const rule = rulesFor(card, key).find((r) => r.unlockYear === y);
+        if (!rule || isHidden(d, card.id, key)) return <span className="text-sm text-muted-foreground">Locked</span>;
+        const st = creditState(card, rule, d.usage);
+        const full = fullValue(rule);
+        const u = usageStatus(st.used, full);
+        return <div>
+          <span className={`text-sm ${u === "used" ? "font-bold text-good" : u === "partial" ? "font-medium" : "text-muted-foreground"}`}>{usedMoney(st.used)} / {money(full)}</span>
+          <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#e6eaf0]" role="progressbar" aria-valuenow={st.used} aria-valuemax={full}>
+            <div className="h-full rounded-full bg-good" style={{ width: `${Math.min(100, (st.used / full) * 100)}%` }} />
+          </div>
+        </div>;
+      },
+    });
+    if (!years.length) lines.push({ id: key, name: base.name, sub: "Unlocks after $75K spend", value: money(base.amount), cell: () => <span className="text-sm text-muted-foreground">Locked</span> });
+  }
+
+  // Status perks: same On / Activate buttons as Turn-on perks.
+  for (const key of STATUS_KEYS) {
+    if (!shown(key).length) continue;
+    const base = baseRules.find((r) => r.key === key)!;
+    lines.push({
+      id: key, name: base.name, sub: "Activate once in the Chase app", value: "",
+      cell: (card) => {
+        const rule = rulesFor(card, key).at(-1);
+        if (!rule || isHidden(d, card.id, key)) return <span className="text-sm text-muted-foreground">Locked</span>;
+        const on = creditState(card, rule, d.usage).left <= 0;
+        return <button disabled={busy === card.id + rule.key} onClick={() => toggle(card, rule, !on)} aria-pressed={on} title={`Good through ${goodThrough(rule.expiresOn ?? `${rule.unlockYear! + 1}-12-31`)}`}
+          className={`h-9 rounded-md px-3 text-sm font-semibold disabled:opacity-60 ${on ? "bg-good-soft text-good" : "bg-[#ebeef4] text-[#3a4a66]"}`}>
+          {on ? "On ✓" : "Activate"}
+        </button>;
+      },
+    });
+  }
+
+  const cols = `minmax(220px, 2fr) repeat(${reserve.length}, minmax(130px, 1fr)) 80px`;
+  return <section className="space-y-2.5">
+    <div>
+      <h2 className="text-xl">$75K spend perks</h2>
+      <p className="text-[15px] text-muted-foreground">Spend $75K on one Reserve in a calendar year. Each unlock lasts through the next year.</p>
+    </div>
+    <div className="tile overflow-x-auto">
+      <div style={{ minWidth: 220 + reserve.length * 130 + 80 + 48 }}>
+        <div className="grid items-center gap-3 border-b bg-[#f7f9fb] px-5 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground" style={{ gridTemplateColumns: cols }}>
+          <span>Credit</span>
+          {reserve.map((c) => <span key={c.id} className="truncate">{cardLabel(c, d)}</span>)}
+          <span className="text-right">Value</span>
+        </div>
+        {lines.map((line) => (
+          <div key={line.id} className="grid items-center gap-3 border-b px-5 py-3.5 last:border-b-0" style={{ gridTemplateColumns: cols }}>
+            <div className="min-w-0">
+              <p className="font-semibold leading-snug">{line.name}</p>
+              <p className="text-sm text-muted-foreground">{line.sub}</p>
+            </div>
+            {reserve.map((c) => <div key={c.id} className="min-w-0 pr-2">{line.cell(c)}</div>)}
+            <span className="text-right font-bold">{line.value}</span>
+          </div>
+        ))}
+      </div>
+    </div>
     <Dialog open={selected !== null} onOpenChange={(open) => { if (!open && !busy) setSelected(null); }}><DialogContent><DialogHeader><DialogTitle>Confirm your Chase unlock</DialogTitle></DialogHeader>
       <label className="text-lg">Spend year<input aria-label="Spend year" type="number" min={2000} max={currentYear} className={bigInput} value={year} onChange={(e) => { setYear(e.target.value); setDate(""); }} /></label>
       <label className="text-lg">Unlocked on (optional)<input aria-label="Unlocked on" type="date" min={`${year}-01-01`} max={Number(year) === currentYear ? today : `${year}-12-31`} className={bigInput} value={date} onChange={(e) => setDate(e.target.value)} /></label>

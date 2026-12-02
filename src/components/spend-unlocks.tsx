@@ -98,7 +98,7 @@ export function SpendUnlocks({ cards, d, onEdit }: { cards: Card[]; d: FamilyDat
       id: `${key}:${y}`, name: `${base.name} · ${y} unlock`, sub: `Good through Dec 31, ${y + 1}`, value: money(base.amount),
       cell: (card) => {
         const rule = rulesFor(card, key).find((r) => r.unlockYear === y);
-        if (!rule || isHidden(d, card.id, key)) return <Locked card={card} keyName={key} />;
+        if (!rule || isHidden(d, card.id, key)) return <Locked card={card} keyName={key} year={y} />;
         const st = creditState(card, rule, d.usage);
         const full = fullValue(rule);
         const u = usageStatus(st.used, full);
@@ -131,8 +131,11 @@ export function SpendUnlocks({ cards, d, onEdit }: { cards: Card[]; d: FamilyDat
     });
   }
 
-  function Locked({ card, keyName }: { card: Card; keyName: string }) {
+  function Locked({ card, keyName, year }: { card: Card; keyName: string; year?: number }) {
     if (isHidden(d, card.id, keyName)) return <span className="text-muted-foreground">—</span>;
+    // A past spend year can't be earned any more.
+    if (year !== undefined && year < currentYear)
+      return <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">Not earned <InfoDot text={`This came from spending $75K in ${year}. If Chase shows you have it, use Confirm from Chase.`} /></span>;
     const text = `Unlocks after ${cardLabel(card, d)} spends $75K on this card in a calendar year. See the progress row above.`;
     return <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">Locked <InfoDot text={text} /></span>;
   }

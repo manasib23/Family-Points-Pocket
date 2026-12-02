@@ -1,13 +1,7 @@
-import { useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScreenshotReader } from "@/components/screenshot-reader";
-import { useRefreshFamily, type Card } from "@/lib/family-data";
 import { localDate } from "@/lib/points";
 import { answersFromTiles, SPEND_ANSWERS, toggleSpendAnswer, type SpendAnswer } from "@/lib/spend-unlocks";
-import { saveSpendAnswers } from "@/lib/spend-data";
-import { syncCredits } from "@/lib/activity";
 
 function optionText(a: SpendAnswer, THIS: number) {
   switch (a) {
@@ -18,7 +12,7 @@ function optionText(a: SpendAnswer, THIS: number) {
   }
 }
 
-/** Instructions, screenshot reader and the four options. Shared by the add-card wizard and card settings. */
+/** Instructions, screenshot reader and the four options. Used by the add-card wizard. */
 export function SpendQuestion({ picked, setPicked, disabled = false }: { picked: SpendAnswer[]; setPicked: (p: SpendAnswer[]) => void; disabled?: boolean }) {
   const today = localDate();
   const THIS = Number(today.slice(0, 4));
@@ -44,34 +38,5 @@ export function SpendQuestion({ picked, setPicked, disabled = false }: { picked:
         );
       })}
     </div>
-  );
-}
-
-/** Card settings: change the $75K answer for a card that already exists. */
-export function SpendDialog({ card, onClose }: { card: Card | null; onClose: () => void }) {
-  const [picked, setPicked] = useState<SpendAnswer[]>([]);
-  const [busy, setBusy] = useState(false);
-  const refresh = useRefreshFamily();
-  async function save() {
-    if (!card) return;
-    setBusy(true);
-    try {
-      await saveSpendAnswers(card.id, picked);
-      await syncCredits(card);
-      await refresh();
-      toast.success("Saved");
-      setPicked([]);
-      onClose();
-    } catch { toast.error("Couldn't save. Please try again."); }
-    finally { setBusy(false); }
-  }
-  return (
-    <Dialog open={card !== null} onOpenChange={(o) => { if (!o && !busy) { setPicked([]); onClose(); } }}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>Have you hit $75K on this card?</DialogTitle></DialogHeader>
-        <SpendQuestion picked={picked} setPicked={setPicked} disabled={busy} />
-        <Button disabled={busy || !picked.length} className="min-h-14 text-lg" onClick={save}>{busy ? "Saving…" : "Save"}</Button>
-      </DialogContent>
-    </Dialog>
   );
 }

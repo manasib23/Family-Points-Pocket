@@ -9,8 +9,6 @@ import { cardLabel, firstName, useRefreshFamily, type FamilyData, type Member } 
 import { getProduct, money, niceDate } from "@/lib/benefits";
 import { supabase } from "@/integrations/supabase/client";
 import { AddCardWizard } from "@/components/add-card-wizard";
-import { SpendDialog } from "@/components/spend-question";
-import type { Card } from "@/lib/family-data";
 
 export const Route = createFileRoute("/_authenticated/cards")({
   head: () => ({ meta: [{ title: "Family — Family Card Perks" }, { name: "description", content: "Family members and their cards." }, { property: "og:title", content: "Family — Family Card Perks" }, { property: "og:description", content: "Family members and their cards." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -81,13 +79,11 @@ type Run = (p: PromiseLike<{ error: unknown }>, ok: string) => Promise<unknown>;
 
 function MemberBlock({ m, d, isAdmin, run }: { m: Member; d: FamilyData; isAdmin: boolean; run: Run }) {
   const [adding, setAdding] = useState(false);
-  const [swCard, setSwCard] = useState<Card | null>(null);
   const cards = d.cards.filter((c) => c.member_id === m.id);
   const isMe = m.id === d.me?.id;
 
   return (
     <div className="tile p-5">
-      <SpendDialog card={swCard} onClose={() => setSwCard(null)} />
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-2xl">{firstName(m.name)}</h2>
@@ -113,7 +109,6 @@ function MemberBlock({ m, d, isAdmin, run }: { m: Member; d: FamilyData; isAdmin
             <div>
               <p className="text-lg font-bold">{getProduct(c.product).name}</p>
               <p className="text-base text-muted-foreground">Renewal {niceDate(c.card_open_date)} · {money(c.annual_fee)}/yr</p>
-              {getProduct(c.product).id === "sapphire_reserve" && <button onClick={() => setSwCard(c)} className="mt-1 min-h-12 text-lg font-bold text-primary">$75K perks status</button>}
             </div>
             {isAdmin && (
               <button

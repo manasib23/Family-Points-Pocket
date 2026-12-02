@@ -5,7 +5,7 @@ import { loadSpend } from "./spend-data";
 import { expandedCredits, type SpendUnlock, type SpendTx } from "./spend-unlocks";
 import { getProduct, currentPeriod, toISO, todayUTC, daysLeft, money, fullValue, isAvailable, type CreditRule } from "./benefits";
 
-export interface Member { id: string; name: string; role: string; email: string | null; user_id: string | null; family_id: string }
+export interface Member { id: string; name: string; role: string; email: string | null; user_id: string | null; family_id: string; onboarded_at: string | null; card_plan: "admin" | "self" | "none" | null }
 export interface Card { id: string; member_id: string; product: string; card_open_date: string; annual_fee: number }
 export interface Snapshot { card_id: string; balance: number; is_estimate: boolean; recorded_at: string }
 export interface Usage { id: string; card_id: string; credit_key: string; period_start: string; amount_used: number; auto_amount: number; manual_amount: number | null }
@@ -124,4 +124,13 @@ export async function resetUsage(cardId: string, creditKey: string, periodStart:
   const { error } = await supabase.from("credit_usage").update({ manual_amount: null, amount_used: Number(row.auto_amount), marked_by: auth.user.id, updated_at: new Date().toISOString() })
     .eq("card_id", cardId).eq("credit_key", creditKey).eq("period_start", periodStart);
   if (error) throw error;
+}
+
+/** One-line status for a person with no card yet, or how many cards they have. */
+export function personStatus(m: Member, d: { cards: Card[] }): { text: string; done: boolean } {
+  const cards = d.cards.filter((c) => c.member_id === m.id).length;
+  if (cards) return { text: cards === 1 ? "Sapphire Reserve added" : `${cards} cards added`, done: true };
+  if (m.card_plan === "none") return { text: m.user_id ? "Viewing only" : "Viewing only · invite not accepted yet", done: !!m.user_id };
+  if (m.card_plan === "self") return { text: m.user_id ? "Hasn't added a card yet" : "Waiting on them to add their card", done: false };
+  return { text: "No card yet", done: false };
 }

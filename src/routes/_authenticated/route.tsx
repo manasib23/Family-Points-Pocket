@@ -1,4 +1,6 @@
-import { createFileRoute, Link, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate, Outlet, redirect, useLocation } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { familyQuery } from "@/lib/family-data";
 import { Home, CreditCard, Scale, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -19,6 +21,13 @@ const tabs = [
 ] as const;
 
 function Layout() {
+  const path = useLocation({ select: (l) => l.pathname });
+  const family = useQuery(familyQuery);
+  const inSetup = path === "/setup";
+  // First sign-in (or a newly invited person): send them through setup before the tabs.
+  // Strict null check: before migration 0011 the column is missing (undefined) and nobody is redirected.
+  if (!inSetup && family.data?.me && family.data.me.onboarded_at === null) return <Navigate to="/setup" replace />;
+  if (inSetup) return <Outlet />;
   return (
     <div className="mx-auto min-h-screen max-w-xl pb-28">
       <Outlet />

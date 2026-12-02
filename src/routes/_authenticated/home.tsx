@@ -10,8 +10,9 @@ import { PageHeader, WithFamily, bigButton } from "@/components/page";
 import { PointsFields } from "@/components/points-fields";
 import { Button } from "@/components/ui/button";
 import { manualPointsSnapshot } from "@/lib/points";
-import { cardLabel, unusedList, useRefreshFamily, type Card, type FamilyData } from "@/lib/family-data";
-import { isStale, todayUTC } from "@/lib/benefits";
+import { cardLabel, firstName, personStatus, unusedList, useRefreshFamily, type Card, type FamilyData, type Member } from "@/lib/family-data";
+import { createInvite, shareInvite } from "@/lib/invites";
+import { getProduct, isStale, todayUTC } from "@/lib/benefits";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/home")({
@@ -44,25 +45,33 @@ function HomeScreen({ d }: { d: FamilyData }) {
           <p className="text-lg opacity-80">available points{anyEstimated ? " · estimated" : ""}</p>
           <p className="mt-2 text-base opacity-75">{lastChecked ? `~${totalPending.toLocaleString()} pending · last checked ${shortDate(lastChecked)}` : "Not entered yet"}</p>
         </div>
-        <div className="grid grid-cols-2 gap-4">
-          {d.cards.map((c) => {
-            const s = d.latest.get(c.id);
-            const sp = split(c.id);
-            const stale = s ? isStale(s.recorded_at, today) : true;
-            return (
-              <button key={c.id} onClick={() => setEditing(c)} className="tile p-5 text-left">
-                <p className="text-xl font-bold">{cardLabel(c, d)}</p>
-                <p className="mt-2 text-3xl font-bold">{sp ? sp.available.toLocaleString() : "—"}</p>
-                <p className="text-base text-muted-foreground">available points</p>
-                {sp?.estimated && <span className="mt-2 inline-block rounded-full bg-secondary px-3 py-0.5 text-sm font-bold text-secondary-foreground">estimated</span>}
-                <p className={`mt-2 text-sm ${stale ? "font-bold text-warn" : "text-muted-foreground"}`}>
-                  {s ? `~${(sp?.pending ?? 0).toLocaleString()} pending · last checked ${shortDate(s.recorded_at)}` : "Not entered yet"}
-                </p>
-              </button>
-            );
+        <div className="space-y-3">
+          {d.members.map((m) => {
+            const cards = d.cards.filter((c) => c.member_id === m.id);
+            if (!cards.length) return <EmptyPersonRow key={m.id} m={m} d={d} />;
+            return cards.map((c) => {
+              const s = d.latest.get(c.id);
+              const sp = split(c.id);
+              const stale = s ? isStale(s.recorded_at, today) : true;
+              return (
+                <button key={c.id} onClick={() => setEditing(c)} className="tile flex w-full items-center gap-4 p-4 text-left">
+                  <Avatar name={firstName(m.name)} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xl font-bold">{cards.length > 1 ? cardLabel(c, d) : firstName(m.name)}</p>
+                    <p className={`text-base ${stale ? "font-bold text-warn" : "text-muted-foreground"}`}>
+                      {s ? `${getProduct(c.product).name} · checked ${shortDate(s.recorded_at)}` : "Points not entered yet"}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-2xl font-bold">{sp ? sp.available.toLocaleString() : "—"}</p>
+                    <p className="text-sm text-muted-foreground">{sp?.estimated ? "pts · estimated" : "pts"}</p>
+                  </div>
+                </button>
+              );
+            });
           })}
         </div>
-        <p className="text-center text-base text-muted-foreground">Tap a person to update their points.</p>
+        <p className="text-center text-base text-muted-foreground">Tap a card to update its points.</p>
         <Link to="/activity" className="flex h-16 w-full items-center justify-center gap-2 rounded-2xl border-2 border-primary/30 bg-card text-xl font-bold text-primary">
           <Upload className="size-6" /> Upload Chase activity or statement
         </Link>
@@ -82,6 +91,36 @@ function HomeScreen({ d }: { d: FamilyData }) {
       </section>
       <PointsDialog key={editing?.id ?? "closed"} card={editing} d={d} onClose={() => setEditing(null)} />
     </>
+  );
+}
+
+function Avatar({ name }: { name: string }) {
+  return <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-lg font-bold text-primary">{name.slice(0, 1)}</div>;
+}
+
+/** A person with no card: their status, plus a way to resend the invite if they haven't joined. */
+function EmptyPersonRow({ m, d }: { m: Member; d: FamilyData }) {
+  const [busy, setBusy] = useState(false);
+  const isAdmin = d.me?.role === "admin";
+  const canInvite = isAdmin && !m.user_id && m.card_plan !== "admin";
+  async function resend() {
+    setBusy(true);
+    try {
+      const how = await shareInvite(await createInvite(d.familyId, m.id), firstName(m.name));
+      toast.success(how === "copied" ? "New invite link copied. Paste it in a text or email." : "Invite shared");
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "AbortError")) toast.error("Couldn't make the invite. Please try again.");
+    } finally { setBusy(false); }
+  }
+  return (
+    <div className="tile flex items-center gap-4 p-4">
+      <Avatar name={firstName(m.name)} />
+      <div className="min-w-0 flex-1">
+        <p className="text-xl font-bold">{firstName(m.name)}</p>
+        <p className="text-base text-muted-foreground">{personStatus(m, d).text}</p>
+      </div>
+      {canInvite && <button type="button" disabled={busy} onClick={resend} className="min-h-11 shrink-0 text-base font-bold text-primary disabled:opacity-60">{busy ? "…" : "Resend invite"}</button>}
+    </div>
   );
 }
 

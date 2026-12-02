@@ -1,20 +1,19 @@
-import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { ArrowLeft, FileText, Upload } from "lucide-react";
+import { ArrowLeft, FileText } from "lucide-react";
 import { PageHeader, WithFamily, bigButton, bigInput } from "@/components/page";
 import { cardLabel, useRefreshFamily, type Card, type FamilyData } from "@/lib/family-data";
 import { niceDate } from "@/lib/benefits";
 import { classifyMerchants } from "@/lib/classify.functions";
-import { Progress as Bar } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import type { Reconciliation } from "@/lib/reconciliation";
-import { loadPointsSplit, assignCredit, correctBucket, importRows, loadTx, saveStatement, type MatchInput, type MatchedCredit, type TxRow } from "@/lib/activity";
-import { getProduct, money as fmtMoney } from "@/lib/benefits";
-import { localDate, BUCKETS, BUCKET_LABEL, LINES, LINE_LABEL, firstUploadStartDate, linesTotal, parseChaseCsv, parseStatementText, parsePdfCredits, type Bucket, type Lines } from "@/lib/points";
+import { CreditSummary, CsvUpload, UploadProgress } from "@/components/csv-upload";
+import { loadPointsSplit, correctBucket, importRows, loadTx, saveStatement, type MatchInput, type MatchedCredit, type TxRow } from "@/lib/activity";
+import { localDate, BUCKETS, BUCKET_LABEL, LINES, LINE_LABEL, linesTotal, parseStatementText, parsePdfCredits, type Bucket, type Lines } from "@/lib/points";
 
 export const Route = createFileRoute("/_authenticated/activity")({
   head: () => ({ meta: [{ title: "Upload Chase activity — Family Card Perks" }, { name: "description", content: "Upload Chase activity and statements to estimate points and track credits." }, { property: "og:title", content: "Upload Chase activity — Family Card Perks" }, { property: "og:description", content: "Upload Chase activity and statements to estimate points and track credits." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -65,59 +64,6 @@ function CardActivity({ card, d }: { card: Card; d: FamilyData }) {
 }
 
 const pct = (est: number, real: number) => (real === 0 ? "—" : `${((Math.abs(real - est) / Math.abs(real)) * 100).toFixed(1)}%`);
-
-function CsvUpload({ card, d, onDone }: { card: Card; d: FamilyData; onDone: () => Promise<void> }) {
-  const hydrated = useHydrated();
-  const uploadStart = hydrated ? firstUploadStartDate(card.card_open_date) : null;
-  const classify = useServerFn(classifyMerchants);
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<string | null>(null);
-  const [found, setFound] = useState<{ matched: MatchedCredit[]; unmatched: MatchInput[] } | null>(null);
-  const [prog, setProg] = useState<{ pct: number; label: string } | null>(null);
-  const onProgress = (pct: number, label: string) => setProg({ pct, label });
-  async function onFile(file: File) {
-    setBusy(true); setResult(null); setFound(null);
-    onProgress(5, "Reading your file…");
-    try {
-      const rows = parseChaseCsv(await file.text());
-      const r = await importRows(card, d.familyId, rows, classify, onProgress);
-      onProgress(100, "Done");
-      setResult(`Added ${r.added} row${r.added === 1 ? "" : "s"} from Chase.`);
-      setFound({ matched: r.found, unmatched: r.unmatched });
-      if (r.aiError) toast.warning(r.aiError);
-      await onDone();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Couldn't read that file.");
-    } finally { setBusy(false); setProg(null); }
-  }
-  return (
-    <section className="tile space-y-3 p-5">
-      <h2 className="flex items-center gap-2 text-2xl"><Upload className="size-6" /> 1. Card activity (CSV)</h2>
-      <ol className="list-decimal space-y-1 pl-6 text-lg">
-        <li>On a computer, sign in at chase.com and open this Sapphire card.</li>
-        <li>Tap the download icon next to "Search" (Download account activity).</li>
-        <li>Pick <b>Activity</b> and file type <b>Spreadsheet (CSV)</b>.{uploadStart && <> For your first upload, pick {niceDate(uploadStart)} to today. If Chase won't export it all at once, download it in two parts and upload both.</>}</li>
-        <li>Upload the file here. Upload again anytime; repeats are skipped.</li>
-      </ol>
-      <label className={`${bigButton} flex cursor-pointer items-center justify-center bg-primary text-primary-foreground ${busy ? "opacity-60" : ""}`}>
-        {busy ? "Reading…" : "Choose CSV file"}
-        <input type="file" accept=".csv,text/csv" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ""; }} />
-      </label>
-      {prog && <UploadProgress {...prog} />}
-      {result && <p className="rounded-2xl bg-good-soft p-4 text-lg">{result}</p>}
-      {found && <CreditSummary card={card} familyId={d.familyId} found={found} onDone={onDone} />}
-    </section>
-  );
-}
-
-function UploadProgress({ pct, label }: { pct: number; label: string }) {
-  return (
-    <div className="space-y-2" role="status" aria-live="polite">
-      <Bar value={pct} className="h-3" />
-      <p className="text-lg text-muted-foreground">{label} {Math.round(pct)}%</p>
-    </div>
-  );
-}
 
 async function pdfText(file: File) {
   const pdfjs = await import("pdfjs-dist");
@@ -267,39 +213,5 @@ function TxList({ card, d, rows, loading, onDone }: { card: Card; d: FamilyData;
         ))}
       </ul>
     </section>
-  );
-}
-
-function CreditSummary({ card, familyId, found, onDone }: { card: Card; familyId: string; found: { matched: MatchedCredit[]; unmatched: MatchInput[] }; onDone: () => Promise<void> }) {
-  const rules = getProduct(card.product).credits.filter((r) => r.amount > 0);
-  const name = (k: string) => rules.find((r) => r.key === k)?.name ?? k;
-  const [left, setLeft] = useState(found.unmatched);
-  async function assign(i: number, key: string) {
-    const line = left[i]!;
-    try { await assignCredit(card, familyId, key, line); toast.success(key === "not_perk" ? "Got it. We'll skip lines like this." : `Added to ${name(key)}`); setLeft((l) => l.filter((_, j) => j !== i)); await onDone(); }
-    catch { toast.error("Couldn't save. Please try again."); }
-  }
-  const m = found.matched;
-  return (
-    <div className="space-y-3 rounded-2xl border border-border p-4">
-      <p className="text-lg font-bold">
-        {m.length ? `Found ${m.length} new credit${m.length === 1 ? "" : "s"}: ${m.map((x) => `${name(x.key)} ${fmtMoney(x.amount)}`).join(", ")}` : "No new Chase credits found in this file."}
-      </p>
-      {left.length > 0 && (
-        <div className="space-y-2">
-          <p className="text-lg">We found a credit we don't recognize. Which one is it?</p>
-          {left.map((u, i) => (
-            <div key={`${u.date}${u.description}${i}`} className="space-y-1">
-              <p className="text-base">{niceDate(u.date)} · {u.description} · {fmtMoney(u.amount)}</p>
-              <select className="h-12 w-full rounded-xl border border-input bg-card px-3 text-lg" defaultValue="" onChange={(e) => e.target.value && assign(i, e.target.value)}>
-                <option value="">Choose a credit…</option>
-                {rules.map((r) => <option key={r.key} value={r.key}>{r.name}</option>)}
-                <option value="not_perk">Not a card perk</option>
-              </select>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }

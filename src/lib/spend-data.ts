@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { getProduct } from "./benefits";
 import { localDate } from "./points";
-import { resolveUnlocks, type SpendUnlock, type SpendTx } from "./spend-unlocks";
+import { resolveUnlocks, spendUnlockYears, type SpendAnswer, type SpendUnlock, type SpendTx } from "./spend-unlocks";
 
 export async function loadSpend(cardId: string) {
   const { data, error } = await supabase.from("spend_unlocks").select("*").eq("card_id", cardId);
@@ -36,4 +36,15 @@ export async function syncUnlocks(card: { id: string; product: string }, txs: Sp
   const latest = await supabase.from("spend_unlocks").select("*").eq("card_id", card.id);
   if (latest.error) throw latest.error;
   return latest.data ?? [];
+}
+/** Save the $75K answers as user-confirmed unlocks. "Haven't hit this year" removes a user unlock for this year. */
+export async function saveSpendAnswers(cardId: string, picked: SpendAnswer[], today = localDate()) {
+  for (const year of spendUnlockYears(picked, today)) {
+    const r = await supabase.from("spend_unlocks").upsert({ card_id: cardId, year, unlocked_on: null, source: "user" }, { onConflict: "card_id,year" });
+    if (r.error) throw r.error;
+  }
+  if (picked.includes("not_hit_this")) {
+    const r = await supabase.from("spend_unlocks").delete().eq("card_id", cardId).eq("year", Number(today.slice(0, 4))).eq("source", "user");
+    if (r.error) throw r.error;
+  }
 }

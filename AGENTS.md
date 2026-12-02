@@ -24,3 +24,6 @@ Package manager: **Bun** (`bun install`, `bun run build`, `bun run test`). npm's
 - Spend qualification and overlapping windows are pure logic in spend-unlocks.ts; spend-data.ts persists calculated unlocks without overwriting user confirmations.
 - Database changes: add a new numbered file in supabase/migrations/ AND tell the owner to paste it into the Supabase SQL Editor (Supabase does not auto-apply from GitHub). supabase/setup.sql is the one-shot fresh-install script.
 - Never commit secrets. Keys live in Vercel environment variables (see .env.example).
+- Add card is a step wizard (src/components/add-card-wizard.tsx): fee, points, renewal date, the $75K question for Reserve cards, then a CSV upload step. Nothing saves until Add card; the upload step comes after because it needs the saved card. CsvUpload lives in src/components/csv-upload.tsx, shared with the activity page.
+- The $75K question (SpendQuestion in spend-question.tsx) is used by the wizard; answer rules and Chase tile mapping are pure code in spend-unlocks.ts.
+- Screenshot reading is server-only in src/lib/screenshot.functions.ts (Anthropic API, same ANTHROPIC_API_KEY); the browser shrinks images to JPEG first and AI results only prefill editable fields.

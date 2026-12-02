@@ -145,7 +145,7 @@ export function SpendUnlocks({ cards, d }: { cards: Card[]; d: FamilyData }) {
       <h2 className="text-xl">$75K spend perks</h2>
       <p className="text-[15px] text-muted-foreground">Spend $75K on one Reserve in a calendar year. Each unlock lasts through the next year.</p>
     </div>
-    <div className="tile overflow-x-auto">
+    <div className="tile overflow-x-auto md:overflow-visible">
       <div style={{ minWidth: 220 + reserve.length * 130 + 80 + 48 }}>
         <div className="grid items-center gap-3 border-b bg-[#f7f9fb] px-5 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground" style={{ gridTemplateColumns: cols }}>
           <span>Credit</span>

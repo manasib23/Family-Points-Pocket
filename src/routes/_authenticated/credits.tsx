@@ -152,7 +152,7 @@ function CreditTable({ title, note, rows, cards, d, cell }: { title: string; not
         <h2 className="text-xl">{title}</h2>
         <p className="text-[15px] text-muted-foreground">{note}</p>
       </div>
-      <div className="tile overflow-x-auto">
+      <div className="tile overflow-x-auto md:overflow-visible">
         <div style={{ minWidth: 220 + cards.length * 130 + 80 + 48 }}>
           <div className="grid items-center gap-3 border-b bg-[#f7f9fb] px-5 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground" style={{ gridTemplateColumns: cols }}>
             <span>Credit</span>

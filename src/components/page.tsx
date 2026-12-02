@@ -18,5 +18,5 @@ export function WithFamily({ children }: { children: (d: FamilyData) => ReactNod
   return <>{children(q.data)}</>;
 }
 
-export const bigButton = "h-16 w-full rounded-2xl text-xl font-bold disabled:opacity-60";
-export const bigInput = "h-16 w-full rounded-2xl border border-input bg-card px-5 text-xl outline-none focus:ring-2 focus:ring-ring";
+export const bigButton = "h-14 w-full rounded-xl text-lg font-semibold disabled:opacity-60";
+export const bigInput = "h-14 w-full rounded-xl border border-input bg-card px-4 text-lg outline-none focus:ring-2 focus:ring-ring";

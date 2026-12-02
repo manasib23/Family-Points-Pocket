@@ -1,12 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { CheckCircle2, HelpCircle, SlidersHorizontal, Upload, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { HelpCircle, SlidersHorizontal, Upload, X } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { SpendUnlocks } from "@/components/spend-unlocks";
+import { InfoDot } from "@/components/info-dot";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { PageHeader, WithFamily, bigButton, bigInput } from "@/components/page";
+import { WithFamily, bigButton, bigInput } from "@/components/page";
 import { cardCredits, isHidden, cardLabel, firstName, creditState, saveUsage, resetUsage, useRefreshFamily, type Card, type FamilyData } from "@/lib/family-data";
 import { creditSection, fullValue, getProduct, isAvailable, todayUTC, RESET_LABEL, money, usedMoney, niceDate, usageStatus, type CreditRule, type CreditSection } from "@/lib/benefits";
 
@@ -27,8 +28,6 @@ export const Route = createFileRoute("/_authenticated/credits")({
 type Cell = { card: Card; rule: CreditRule };
 type Row = { key: string; rule: CreditRule; cells: Cell[] };
 
-const barColor = { used: "bg-good", partial: "bg-warn", unused: "bg-bad" };
-const textColor = { used: "text-good", partial: "text-warn", unused: "text-bad" };
 const DAY = 86_400_000;
 const lastDay = (end: Date) => new Date(end.getTime() - DAY);
 const monthDay = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -36,7 +35,7 @@ const HELP_KEY = "creditsHelpHidden";
 
 function resetText(rule: CreditRule, end: Date) {
   if (rule.reset === "spend_unlock") return `Ends ${niceDate(lastDay(end))}`;
-  if (rule.reset === "one_time") return rule.expiresOn ? `Ends ${niceDate(rule.expiresOn)}` : "One time";
+  if (rule.reset === "one_time") return rule.expiresOn ? `Ends ${monthDay(new Date(`${rule.expiresOn}T00:00:00Z`))}` : "One time";
   return `Resets ${monthDay(lastDay(end))}`;
 }
 
@@ -63,194 +62,177 @@ function CreditsScreen({ d }: { d: FamilyData }) {
     }
 
   return (
-    <>
-      <div className="flex items-start justify-between pr-5">
-        <PageHeader title="Credits" subtitle="What each person has used" />
-        <button onClick={() => setHelp(true)} aria-label="How this works" className="mt-8 flex size-12 items-center justify-center rounded-full text-primary">
-          <HelpCircle className="size-8" />
-        </button>
-      </div>
-      <div className="space-y-4 px-5 pb-4">
-        {help && (
-          <div className="relative rounded-3xl border border-primary/20 bg-secondary p-5">
-            <button onClick={hideHelp} aria-label="Hide how this works" className="absolute right-3 top-3 flex size-10 items-center justify-center rounded-full"><X className="size-6" /></button>
-            <h2 className="text-xl">How this works</h2>
-            <ul className="mt-2 list-disc space-y-2 pl-5 text-lg leading-snug">
-              <li>Chase credits update automatically when you upload a Chase statement (CSV or PDF). Upload each month to stay current.</li>
-              <li>DoorDash and Lyft credits live in those apps, so check there and tap Used. These reset on the 1st.</li>
-              <li>Turn-on perks just need to be activated once in the Chase app, then checked off here.</li>
-              <li>Points on the Home page are estimates. Update them whenever you check Chase.</li>
-            </ul>
-          </div>
-        )}
-        <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Whose credits">
+    <div className="px-5 pb-6 md:px-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-5 pt-8">
+        <h1 className="text-3xl">Credits</h1>
+        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Whose credits">
           {[{ id: "all", label: "Everyone" }, ...peopleWithCards.map((m) => ({ id: m.id, label: firstName(m.name) }))].map((p) => (
             <button key={p.id} role="tab" aria-selected={person === p.id} onClick={() => setPerson(p.id)}
-              className={`h-12 shrink-0 rounded-full px-5 text-lg font-bold ${person === p.id ? "bg-primary text-primary-foreground" : "border border-input bg-card text-foreground"}`}>
+              className={`h-10 shrink-0 rounded-full px-4 font-semibold ${person === p.id ? "bg-primary text-primary-foreground" : "border border-input bg-card"}`}>
               {p.label}
             </button>
           ))}
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Link to="/activity" className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-primary text-lg font-bold text-primary-foreground">
-            <Upload className="size-5" /> Upload statement
-          </Link>
-          <button onClick={() => setCustomize(true)} className="flex h-14 items-center justify-center gap-2 rounded-2xl border-2 border-primary/30 bg-card text-lg font-bold text-primary">
-            <SlidersHorizontal className="size-5" /> Show/hide{d.hidden.size > 0 ? ` (${d.hidden.size})` : ""}
+          <button onClick={() => setCustomize(true)} aria-label="Show or hide credits" title="Show or hide credits" className="relative flex size-10 items-center justify-center rounded-full border border-input bg-card text-primary">
+            <SlidersHorizontal className="size-5" />
+            {d.hidden.size > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground">{d.hidden.size}</span>}
+          </button>
+          <button onClick={() => setHelp(true)} aria-label="How this works" title="How this works" className="flex size-10 items-center justify-center rounded-full border border-input bg-card text-primary">
+            <HelpCircle className="size-5" />
           </button>
         </div>
       </div>
 
-      <div className="space-y-8 px-5">
+      <div className="space-y-6">
+        {help && (
+          <div className="relative rounded-xl border border-primary/15 bg-secondary p-5">
+            <button onClick={hideHelp} aria-label="Hide how this works" className="absolute right-3 top-3 flex size-9 items-center justify-center rounded-full"><X className="size-5" /></button>
+            <h2 className="text-lg">How this works</h2>
+            <ul className="mt-2 list-disc space-y-1.5 pl-5 leading-snug">
+              <li>Chase credits update automatically when you upload a Chase statement (CSV or PDF). Upload each month to stay current.</li>
+              <li>DoorDash and Lyft credits live in those apps, so check there and mark them Used. These reset on the 1st.</li>
+              <li>Turn-on perks just need to be activated once in the Chase app, then marked On here.</li>
+              <li>Click any Chase credit amount to fix it by hand.</li>
+            </ul>
+          </div>
+        )}
+
+        <LastUpdated cards={cards} d={d} />
+
         {sections.chase.length > 0 && (
-          <section className="space-y-4">
-            <SectionHead title="Chase credits" note="Updated automatically from your statements" />
-            {sections.chase.map((row) => <ChaseTile key={row.key} row={row} d={d} wide={person === "all"} onEdit={setSel} />)}
-          </section>
+          <CreditTable title="Chase credits" note="Updated from your statements" rows={sections.chase} cards={cards} d={d}
+            cell={(c) => <ProgressCell cell={c} d={d} onEdit={() => setSel(c)} />} />
         )}
-        <SpendUnlocks cards={cards} d={d} />
+        <SpendUnlocks cards={cards} d={d} onEdit={setSel} />
         {sections.app.length > 0 && (
-          <section className="space-y-3">
-            <SectionHead title="Monthly app credits" note="Check in the partner's app, then tap Used" />
-            {sections.app.map((row) => <AppRow key={row.key} row={row} d={d} />)}
-          </section>
+          <CreditTable title="Monthly app credits" note="Check in the partner's app, then mark Used" rows={sections.app} cards={cards} d={d}
+            cell={(c) => <ToggleCell cell={c} d={d} kind="app" />} />
         )}
-        {sections.perk.length > 0 && <PerkSection rows={sections.perk} d={d} />}
+        {sections.perk.length > 0 && (
+          <CreditTable title="Turn-on perks" note="Activate once in the Chase app, then mark On" rows={sections.perk} cards={cards} d={d}
+            cell={(c) => <ToggleCell cell={c} d={d} kind="perk" />} />
+        )}
       </div>
       <UsageDialog sel={sel} d={d} onClose={() => setSel(null)} />
       <CustomizeDialog open={customize} d={d} onClose={() => setCustomize(false)} />
-    </>
-  );
-}
-
-function SectionHead({ title, note }: { title: string; note: string }) {
-  return (
-    <div>
-      <h2 className="text-2xl">{title}</h2>
-      <p className="text-base text-muted-foreground">{note}</p>
     </div>
   );
 }
 
-function ChaseTile({ row, d, wide, onEdit }: { row: Row; d: FamilyData; wide: boolean; onEdit: (c: Cell) => void }) {
-  const r0 = row.rule;
+const STALE_DAYS = 35;
+
+/** Who's up to date: last Chase upload per card, with the Upload button right beside it. */
+function LastUpdated({ cards, d }: { cards: Card[]; d: FamilyData }) {
+  const now = Date.now();
   return (
-    <div className="tile p-4">
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-xl">{r0.name}{r0.unlockYear === undefined ? "" : ` · ${r0.unlockYear} unlock`}</h3>
-        <span className="text-lg font-bold">{money(r0.amount)}</span>
+    <div className="tile flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3.5">
+      <span className="font-semibold">Last updated from Chase</span>
+      {cards.map((c) => {
+        const up = d.lastUpload.get(c.id);
+        const stale = !up || now - new Date(up).getTime() > STALE_DAYS * DAY;
+        return (
+          <span key={c.id} className={`inline-flex items-center gap-1.5 text-[15px] ${stale ? "text-warn" : "text-muted-foreground"}`}>
+            <span className={`size-2 rounded-full ${stale ? "bg-[#d98e04]" : "bg-good"}`} aria-hidden />
+            <b className="font-semibold text-foreground">{cardLabel(c, d)}</b> {up ? monthDay(new Date(up)) : "never"}
+          </span>
+        );
+      })}
+      <Link to="/activity" className="ml-auto inline-flex h-10 items-center gap-2 rounded-lg bg-[#1f5fbf] px-4 font-semibold text-white">
+        <Upload className="size-5" /> Upload statement
+      </Link>
+    </div>
+  );
+}
+
+/** One section as a table: a row per credit, a column per card (person). */
+function CreditTable({ title, note, rows, cards, d, cell }: { title: string; note: string; rows: Row[]; cards: Card[]; d: FamilyData; cell: (c: Cell) => ReactNode }) {
+  const cols = `minmax(220px, 2fr) repeat(${cards.length}, minmax(130px, 1fr)) 80px`;
+  return (
+    <section className="space-y-2.5">
+      <div>
+        <h2 className="text-xl">{title}</h2>
+        <p className="text-[15px] text-muted-foreground">{note}</p>
       </div>
-      <p className="text-base text-muted-foreground">
-        {RESET_LABEL[r0.reset]}{r0.reset === "half_year" ? " (Jan–Jun, Jul–Dec)" : ""}
-      </p>
-      <div className={`mt-3 grid gap-3 ${wide && row.cells.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
-        {row.cells.map((cell) => {
-          const s = creditState(cell.card, cell.rule, d.usage);
-          const full = fullValue(cell.rule);
-          const st = usageStatus(s.used, full);
-          const up = d.lastUpload.get(cell.card.id);
-          return (
-            <div key={cell.card.id} className="rounded-2xl border border-border p-3">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-lg font-bold">{cardLabel(cell.card, d)}</span>
-                <button onClick={() => onEdit(cell)} className="text-base text-primary underline">Edit</button>
+      <div className="tile overflow-x-auto md:overflow-visible">
+        <div style={{ minWidth: 220 + cards.length * 130 + 80 + 48 }}>
+          <div className="grid items-center gap-3 rounded-t-2xl border-b bg-[#f7f9fb] px-5 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground" style={{ gridTemplateColumns: cols }}>
+            <span>Credit</span>
+            {cards.map((c) => <span key={c.id} className="truncate">{cardLabel(c, d)}</span>)}
+            <span className="text-right">Value</span>
+          </div>
+          {rows.map((row) => (
+            <div key={row.key} className="grid items-center gap-3 border-b px-5 py-3.5 last:border-b-0" style={{ gridTemplateColumns: cols }}>
+              <div className="min-w-0">
+                <p className="font-semibold leading-snug">{row.rule.name}{row.rule.unlockYear === undefined ? "" : ` · ${row.rule.unlockYear} unlock`}</p>
+                <p className="text-sm text-muted-foreground">
+                  {subLabel(row.rule)}{row.rule.reset === "half_year" ? " (Jan–Jun, Jul–Dec)" : ""}
+                </p>
               </div>
-              <p className={`text-lg font-bold ${textColor[st]}`}>{usedMoney(s.used)} of {money(full)} used</p>
-              <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={s.used} aria-valuemax={full}>
-                <div className={`h-full ${barColor[st]}`} style={{ width: `${Math.max(st === "unused" ? 100 : 0, Math.min(100, (s.used / full) * 100))}%`, opacity: st === "unused" ? 0.35 : 1 }} />
-              </div>
-              <p className="mt-1 text-base">{resetText(cell.rule, s.end)}</p>
-              <p className="text-sm text-muted-foreground">{up ? `Updated from statement · ${niceDate(up)}` : "Upload a statement to track this"}</p>
+              {cards.map((c) => {
+                const hit = row.cells.find((x) => x.card.id === c.id);
+                return <div key={c.id} className="min-w-0 pr-2">{hit ? cell(hit) : isHidden(d, c.id, row.rule.key) ? <span className="text-muted-foreground">—</span> : <InfoDot text={blankReason(row.rule, c, d)} />}</div>;
+              })}
+              <span className="text-right font-bold">{row.rule.amount > 0 ? `${money(row.rule.amount)}${row.rule.reset === "monthly" ? "/mo" : ""}` : ""}</span>
             </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-const APP_TAG: Record<string, string> = { doordash: "Check in DoorDash app", lyft: "Check in Lyft app (Promos)" };
-
-function AppRow({ row, d }: { row: Row; d: FamilyData }) {
-  const refresh = useRefreshFamily();
-  const [busy, setBusy] = useState<string | null>(null);
-  const first = creditState(row.cells[0]!.card, row.rule, d.usage);
-  async function toggle(cell: Cell, used: boolean) {
-    const s = creditState(cell.card, cell.rule, d.usage);
-    setBusy(cell.card.id);
-    try { await saveUsage(cell.card.id, cell.rule.key, s.periodStart, used ? fullValue(cell.rule) : 0); await refresh(); }
-    catch { toast.error("Couldn't save. Please try again."); }
-    finally { setBusy(null); }
-  }
-  return (
-    <div className="tile p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <h3 className="text-xl">{row.rule.name} · {money(row.rule.amount)}/mo</h3>
-        <span className="text-base text-muted-foreground">{first.daysLeft} day{first.daysLeft === 1 ? "" : "s"} left</span>
-      </div>
-      <span className="mt-1 inline-block rounded-full bg-secondary px-3 py-0.5 text-sm font-bold text-secondary-foreground">{APP_TAG[row.key] ?? "Check in the partner app"}</span>
-      {row.key === "doordash" && <p className="mt-1 text-sm text-muted-foreground">Also includes 2 × $10 grocery/essentials promos each month (not tracked here). Requires DashPass.</p>}
-      <ul className="mt-2 divide-y divide-border">
-        {row.cells.map((cell) => {
-          const used = creditState(cell.card, cell.rule, d.usage).left <= 0;
-          return (
-            <li key={cell.card.id} className="flex min-h-14 items-center justify-between gap-3 py-1">
-              <span className="text-lg">{cardLabel(cell.card, d)}</span>
-              <button disabled={busy === cell.card.id} onClick={() => toggle(cell, !used)} aria-pressed={used}
-                className={`h-12 min-w-28 rounded-xl border-2 px-4 text-lg font-bold ${used ? "border-good/30 bg-good-soft text-good" : "border-bad/30 bg-bad-soft text-bad"}`}>
-                {used ? "Used ✓" : "Not yet"}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
-function PerkSection({ rows, d }: { rows: Row[]; d: FamilyData }) {
-  const refresh = useRefreshFamily();
-  const [busy, setBusy] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
-  const isOn = (c: Cell) => creditState(c.card, c.rule, d.usage).left <= 0;
-  const allOn = rows.every((r) => r.cells.every(isOn));
-  async function toggle(cell: Cell, on: boolean) {
-    const s = creditState(cell.card, cell.rule, d.usage);
-    setBusy(cell.card.id + cell.rule.key);
-    try { await saveUsage(cell.card.id, cell.rule.key, s.periodStart, on ? 1 : 0); await refresh(); }
-    catch { toast.error("Couldn't save. Please try again."); }
-    finally { setBusy(null); }
-  }
-  if (allOn && !open)
-    return (
-      <button onClick={() => setOpen(true)} className="flex min-h-14 w-full items-center gap-2 rounded-2xl bg-good-soft px-4 text-lg font-bold text-good">
-        <CheckCircle2 className="size-6" /> All perks turned on ✓
-      </button>
-    );
-  return (
-    <section className="space-y-3">
-      <SectionHead title="Turn on once" note="Nothing to use up — just activate in the Chase app" />
-      {rows.map((row) => (
-        <div key={row.key} className="tile p-4">
-          <h3 className="text-xl">{row.rule.name}{row.rule.unlockYear === undefined ? "" : ` · ${row.rule.unlockYear} unlock`}</h3>
-          {row.rule.expiresOn && <p className="text-base text-muted-foreground">Ends {niceDate(row.rule.expiresOn)}</p>}
-          <ul className="mt-2 divide-y divide-border">
-            {row.cells.map((cell) => {
-              const on = isOn(cell);
-              return (
-                <li key={cell.card.id} className="flex min-h-14 items-center justify-between gap-3 py-1">
-                  <span className="text-lg">{cardLabel(cell.card, d)}</span>
-                  <button disabled={busy === cell.card.id + cell.rule.key} onClick={() => toggle(cell, !on)} aria-pressed={on}
-                    className={`h-12 min-w-32 rounded-xl border-2 px-4 text-lg font-bold ${on ? "border-good/30 bg-good-soft text-good" : "border-warn/30 bg-warn-soft text-warn"}`}>
-                    {on ? "On ✓" : "Not on yet"}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          ))}
         </div>
-      ))}
+      </div>
     </section>
+  );
+}
+
+/** Gray line under a credit's name. A one-time credit ending Dec 31 is a calendar-year-only perk (e.g. "2026 only"). */
+function subLabel(rule: CreditRule) {
+  if (rule.reset !== "one_time" || !rule.expiresOn) return RESET_LABEL[rule.reset];
+  if (rule.expiresOn.endsWith("-12-31")) return `${rule.expiresOn.slice(0, 4)} only`;
+  return `One time · ends ${niceDate(rule.expiresOn)}`;
+}
+
+/** Why a person has no cell for a credit row. */
+function blankReason(rule: CreditRule, card: Card, d: FamilyData) {
+  const who = cardLabel(card, d);
+  if (rule.key === "ihg" && cardCredits(card, d).some((r) => r.key === "ihg_diamond"))
+    return `${who} has IHG One Rewards Diamond Elite from the $75K unlock, which replaces Platinum Elite. Find it under $75K spend perks.`;
+  if (!getProduct(card.product).credits.some((r) => r.key === rule.key)) return `Not included with ${who}'s ${getProduct(card.product).name}.`;
+  return `Not available for ${who} right now.`;
+}
+
+/** "$90 / $300" with a green bar; click to fix the amount by hand. */
+function ProgressCell({ cell, d, onEdit }: { cell: Cell; d: FamilyData; onEdit: () => void }) {
+  const s = creditState(cell.card, cell.rule, d.usage);
+  const full = fullValue(cell.rule);
+  const st = usageStatus(s.used, full);
+  const pct = Math.min(100, (s.used / full) * 100);
+  return (
+    <button type="button" onClick={onEdit} title={`${resetText(cell.rule, s.end)} · click to edit`} className="block w-full rounded-md text-left hover:bg-muted/60">
+      <span className={`text-sm ${st === "used" ? "font-bold text-good" : st === "partial" ? "font-medium" : "text-muted-foreground"}`}>
+        {usedMoney(s.used)} / {money(full)}
+      </span>
+      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#e6eaf0]" role="progressbar" aria-valuenow={s.used} aria-valuemax={full} aria-label={`${cardLabel(cell.card, d)} ${cell.rule.name}`}>
+        <div className="h-full rounded-full bg-good" style={{ width: `${pct}%` }} />
+      </div>
+      <span className="mt-1 block text-xs text-muted-foreground">{resetText(cell.rule, s.end)}</span>
+    </button>
+  );
+}
+
+/** Used / On toggles for partner-app credits and turn-on perks. */
+function ToggleCell({ cell, d, kind }: { cell: Cell; d: FamilyData; kind: "app" | "perk" }) {
+  const refresh = useRefreshFamily();
+  const [busy, setBusy] = useState(false);
+  const s = creditState(cell.card, cell.rule, d.usage);
+  const on = s.left <= 0;
+  async function toggle() {
+    setBusy(true);
+    try { await saveUsage(cell.card.id, cell.rule.key, s.periodStart, on ? 0 : kind === "perk" ? 1 : fullValue(cell.rule)); await refresh(); }
+    catch { toast.error("Couldn't save. Please try again."); }
+    finally { setBusy(false); }
+  }
+  const label = kind === "perk" ? (on ? "On ✓" : "Activate") : (on ? "Used ✓" : "Not yet");
+  return (
+    <button type="button" disabled={busy} onClick={toggle} aria-pressed={on}
+      className={`h-9 rounded-md px-3 text-sm font-semibold disabled:opacity-60 ${on ? "bg-good-soft text-good" : "bg-[#ebeef4] text-[#3a4a66]"}`}>
+      {label}
+    </button>
   );
 }
 

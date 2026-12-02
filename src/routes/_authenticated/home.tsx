@@ -72,8 +72,8 @@ function HomeScreen({ d }: { d: FamilyData }) {
           })}
         </div>
         <p className="text-center text-base text-muted-foreground">Tap a card to update its points.</p>
-        <Link to="/activity" className="flex h-16 w-full items-center justify-center gap-2 rounded-2xl border-2 border-primary/30 bg-card text-xl font-bold text-primary">
-          <Upload className="size-6" /> Upload Chase activity or statement
+        <Link to="/activity" className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-input bg-card font-semibold text-primary md:hidden">
+          <Upload className="size-5" /> Upload Chase activity or statement
         </Link>
 
         {unused.length > 0 && (

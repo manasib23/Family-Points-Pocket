@@ -10,6 +10,7 @@ import { localDate } from "@/lib/points";
 import { spendStatus } from "@/lib/spend-unlocks";
 import { syncCredits } from "@/lib/activity";
 import { bigInput } from "./page";
+import { InfoDot } from "./info-dot";
 
 const DOLLAR_KEYS = ["southwest", "shops"];
 const STATUS_KEYS = ["hyatt_explorist", "ihg_diamond", "swa_alist"];
@@ -97,7 +98,7 @@ export function SpendUnlocks({ cards, d }: { cards: Card[]; d: FamilyData }) {
       id: `${key}:${y}`, name: `${base.name} · ${y} unlock`, sub: `Good through Dec 31, ${y + 1}`, value: money(base.amount),
       cell: (card) => {
         const rule = rulesFor(card, key).find((r) => r.unlockYear === y);
-        if (!rule || isHidden(d, card.id, key)) return <span className="text-sm text-muted-foreground">Locked</span>;
+        if (!rule || isHidden(d, card.id, key)) return <Locked card={card} keyName={key} />;
         const st = creditState(card, rule, d.usage);
         const full = fullValue(rule);
         const u = usageStatus(st.used, full);
@@ -109,7 +110,7 @@ export function SpendUnlocks({ cards, d }: { cards: Card[]; d: FamilyData }) {
         </div>;
       },
     });
-    if (!years.length) lines.push({ id: key, name: base.name, sub: "Unlocks after $75K spend", value: money(base.amount), cell: () => <span className="text-sm text-muted-foreground">Locked</span> });
+    if (!years.length) lines.push({ id: key, name: base.name, sub: "Unlocks after $75K spend", value: money(base.amount), cell: (card) => <Locked card={card} keyName={key} /> });
   }
 
   // Status perks: same On / Activate buttons as Turn-on perks.
@@ -120,7 +121,7 @@ export function SpendUnlocks({ cards, d }: { cards: Card[]; d: FamilyData }) {
       id: key, name: base.name, sub: "Activate once in the Chase app", value: "",
       cell: (card) => {
         const rule = rulesFor(card, key).at(-1);
-        if (!rule || isHidden(d, card.id, key)) return <span className="text-sm text-muted-foreground">Locked</span>;
+        if (!rule || isHidden(d, card.id, key)) return <Locked card={card} keyName={key} />;
         const on = creditState(card, rule, d.usage).left <= 0;
         return <button disabled={busy === card.id + rule.key} onClick={() => toggle(card, rule, !on)} aria-pressed={on} title={`Good through ${goodThrough(rule.expiresOn ?? `${rule.unlockYear! + 1}-12-31`)}`}
           className={`h-9 rounded-md px-3 text-sm font-semibold disabled:opacity-60 ${on ? "bg-good-soft text-good" : "bg-[#ebeef4] text-[#3a4a66]"}`}>
@@ -128,6 +129,14 @@ export function SpendUnlocks({ cards, d }: { cards: Card[]; d: FamilyData }) {
         </button>;
       },
     });
+  }
+
+  function Locked({ card, keyName }: { card: Card; keyName: string }) {
+    const who = cardLabel(card, d);
+    const text = isHidden(d, card.id, keyName)
+      ? `Hidden for ${who}. Turn it back on with the Show/hide button (the sliders) at the top.`
+      : `Unlocks after ${who} spends $75K on this card in a calendar year. See the progress row above.`;
+    return <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">Locked <InfoDot text={text} /></span>;
   }
 
   const cols = `minmax(220px, 2fr) repeat(${reserve.length}, minmax(130px, 1fr)) 80px`;

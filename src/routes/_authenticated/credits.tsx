@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { HelpCircle, SlidersHorizontal, Upload, X } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { SpendUnlocks } from "@/components/spend-unlocks";
+import { InfoDot } from "@/components/info-dot";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -168,7 +169,7 @@ function CreditTable({ title, note, rows, cards, d, cell }: { title: string; not
               </div>
               {cards.map((c) => {
                 const hit = row.cells.find((x) => x.card.id === c.id);
-                return <div key={c.id} className="min-w-0 pr-2">{hit ? cell(hit) : <span className="text-muted-foreground">—</span>}</div>;
+                return <div key={c.id} className="min-w-0 pr-2">{hit ? cell(hit) : <InfoDot text={blankReason(row.rule, c, d)} />}</div>;
               })}
               <span className="text-right font-bold">{row.rule.amount > 0 ? `${money(row.rule.amount)}${row.rule.reset === "monthly" ? "/mo" : ""}` : ""}</span>
             </div>
@@ -177,6 +178,16 @@ function CreditTable({ title, note, rows, cards, d, cell }: { title: string; not
       </div>
     </section>
   );
+}
+
+/** Why a person has no cell for a credit row. */
+function blankReason(rule: CreditRule, card: Card, d: FamilyData) {
+  const who = cardLabel(card, d);
+  if (isHidden(d, card.id, rule.key)) return `Hidden for ${who}. Turn it back on with the Show/hide button (the sliders) at the top.`;
+  if (rule.key === "ihg" && cardCredits(card, d).some((r) => r.key === "ihg_diamond"))
+    return `${who} has IHG One Rewards Diamond Elite from the $75K unlock, which replaces Platinum Elite. Find it under $75K spend perks.`;
+  if (!getProduct(card.product).credits.some((r) => r.key === rule.key)) return `Not included with ${who}'s ${getProduct(card.product).name}.`;
+  return `Not available for ${who} right now.`;
 }
 
 /** "$90 / $300" with a green bar; click to fix the amount by hand. */

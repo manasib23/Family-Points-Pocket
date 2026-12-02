@@ -130,7 +130,7 @@ function MemberBlock({ m, d, isAdmin, run }: { m: Member; d: FamilyData; isAdmin
       </ul>
       {isAdmin &&
         (adding ? (
-          <AddCardWizard memberId={m.id} onDone={() => setAdding(false)} />
+          <AddCardWizard memberId={m.id} d={d} onDone={() => setAdding(false)} />
         ) : (
           <button onClick={() => setAdding(true)} className="mt-3 flex h-14 items-center gap-2 text-lg font-bold text-primary">
             <Plus className="size-6" /> Add a card for {firstName(m.name)}

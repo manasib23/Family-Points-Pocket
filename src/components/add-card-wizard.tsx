@@ -4,22 +4,24 @@ import { Button } from "@/components/ui/button";
 import { bigButton, bigInput } from "@/components/page";
 import { PointsFields } from "@/components/points-fields";
 import { ScreenshotReader } from "@/components/screenshot-reader";
+import { CsvUpload } from "@/components/csv-upload";
 import { SpendQuestion } from "@/components/spend-question";
 import { supabase } from "@/integrations/supabase/client";
 import { DEFAULT_PRODUCT, getProduct } from "@/lib/benefits";
-import { useRefreshFamily, type Card } from "@/lib/family-data";
+import { useRefreshFamily, type Card, type FamilyData } from "@/lib/family-data";
 import { manualPointsSnapshot } from "@/lib/points";
 import { saveSpendAnswers } from "@/lib/spend-data";
 import type { SpendAnswer } from "@/lib/spend-unlocks";
 import { syncCredits } from "@/lib/activity";
 
-type Step = "fee" | "points" | "renewal" | "spend";
-const TITLES: Record<Step, string> = { fee: "Yearly fee", points: "Current points", renewal: "Card renewal date", spend: "Have you hit $75K on this card?" };
+type Step = "fee" | "points" | "renewal" | "spend" | "upload";
+const TITLES: Record<Step, string> = { fee: "Yearly fee", points: "Current points", renewal: "Card renewal date", spend: "Have you hit $75K on this card?", upload: "Upload your Chase activity" };
 
-/** Add a card one step at a time: fee, points, renewal date, then $75K perks (Reserve only). Saves on the last step. */
-export function AddCardWizard({ memberId, onDone }: { memberId: string; onDone: () => void }) {
+/** Add a card one step at a time: fee, points, renewal date, $75K perks (Reserve only), then CSV upload.
+ *  The card saves when "Add card" is tapped; the upload step comes after because it needs the saved card. */
+export function AddCardWizard({ memberId, d, onDone }: { memberId: string; d: Pick<FamilyData, "familyId">; onDone: () => void }) {
   const product = DEFAULT_PRODUCT;
-  const steps: Step[] = getProduct(product.id).id === "sapphire_reserve" ? ["fee", "points", "renewal", "spend"] : ["fee", "points", "renewal"];
+  const steps: Step[] = getProduct(product.id).id === "sapphire_reserve" ? ["fee", "points", "renewal", "spend", "upload"] : ["fee", "points", "renewal", "upload"];
   const [i, setI] = useState(0);
   const [fee, setFee] = useState(String(product.defaultFee));
   const [available, setAvailable] = useState("");
@@ -32,7 +34,9 @@ export function AddCardWizard({ memberId, onDone }: { memberId: string; onDone: 
   const refresh = useRefreshFamily();
   const id = useId();
   const step = steps[i]!;
-  const last = i === steps.length - 1;
+  // "Add card" sits on the step just before upload.
+  const saveStep = i === steps.length - 2;
+  const [uploaded, setUploaded] = useState(false);
   const locked = busy || saved.card !== null;
 
   /** Returns an error message for the current step, or null when it's OK to move on. */
@@ -46,13 +50,14 @@ export function AddCardWizard({ memberId, onDone }: { memberId: string; onDone: 
       catch (e) { return e instanceof Error ? e.message : "Please check your points."; }
     }
     if (s === "renewal") return openDate ? null : "Please pick the renewal date.";
-    return picked.length ? null : "Please pick at least one option.";
+    if (s === "spend") return picked.length ? null : "Please pick at least one option.";
+    return null;
   }
 
   function next() {
     const err = check(step);
     if (err) return void toast.error(err);
-    if (last) void addCard();
+    if (saveStep) void addCard();
     else setI(i + 1);
   }
 
@@ -78,7 +83,7 @@ export function AddCardWizard({ memberId, onDone }: { memberId: string; onDone: 
       }
       await refresh();
       toast.success("Card added");
-      onDone();
+      setI(steps.indexOf("upload"));
     } catch {
       toast.error("Couldn't finish saving. Please tap Add card again.");
     } finally { setBusy(false); }
@@ -132,10 +137,20 @@ export function AddCardWizard({ memberId, onDone }: { memberId: string; onDone: 
 
       {step === "spend" && <SpendQuestion picked={picked} setPicked={setPicked} disabled={busy} />}
 
+      {step === "upload" && saved.card && (
+        <div className="space-y-3">
+          <p className="text-base text-muted-foreground">Upload this card's Chase activity so we can estimate points and spot used credits. You can also do this later from Home.</p>
+          <CsvUpload card={saved.card} d={d} onDone={async () => { setUploaded(true); await refresh(); }} />
+          <Button onClick={onDone} className={bigButton} variant={uploaded ? "default" : "outline"}>{uploaded ? "Done" : "Skip for now"}</Button>
+        </div>
+      )}
+
+      {step !== "upload" && (
       <div className="flex gap-3">
         {i > 0 && <button type="button" disabled={busy} onClick={() => setI(i - 1)} className={`${bigButton} border border-input bg-card text-foreground`}>Back</button>}
-        <Button onClick={next} disabled={busy} className={bigButton}>{busy ? "Saving…" : last ? "Add card" : "Next"}</Button>
+        <Button onClick={next} disabled={busy} className={bigButton}>{busy ? "Saving…" : saveStep ? "Add card" : "Next"}</Button>
       </div>
+      )}
       {i === 0 && !saved.card && <button type="button" onClick={onDone} className="h-12 w-full text-lg font-bold text-muted-foreground">Cancel</button>}
     </div>
   );

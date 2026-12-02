@@ -1,0 +1,26 @@
+# Notes for AI assistants working on this repo
+
+Stack: TanStack Start (React) + Supabase (database/auth) + Anthropic API (merchant categorization), deployed on Vercel.
+Package manager: **Bun** (`bun install`, `bun run build`, `bun run test`). npm's installer crashes on this dependency tree.
+
+- Card benefit rules live only in src/lib/benefits.ts (CARD_PRODUCTS); add new card products there so every screen picks them up.
+- Credit usage rows are keyed by (card, credit_key, period_start); period math is in benefits.ts and covered by benefits.test.ts.
+- New sign-ups are linked to a family by a DB trigger: matching member email first, else a new family with them as admin.
+- Family invites are accepted only through the accept_invite DB function (security definer) so joining a family can't be faked from the browser; /join stores a pending code across sign-in.
+- Perks with amount 0 are on/off: "used" is stored as 1 (fullValue) and excluded from Worth it? dollar totals.
+- Points math (CSV parsing, bucket rules, six-line rounding, travel-credit offsets, statement text parsing) lives in src/lib/points.ts as pure code covered by points.test.ts; upload/true-up flows that touch the database live in src/lib/activity.ts so a future Plaid feed can reuse importRows().
+- CSV categorization order is credit/payment rules, KNOWN_MERCHANTS, family merchant_memory, ruleBucket, then AI (src/lib/classify.functions.ts, Anthropic API, server-only); known and family merchants supply AI examples, with global entries winning conflicts.
+- Hidden perks are stored per card in hidden_perks and filtered out of Credits, Home and Worth it?.
+- Credits page sections come from creditSection() in benefits.ts (zero-amount = turn-on perk, partner-app promos = app, else Chase statement credit) so new perks sort themselves.
+- Statement-credit matching is the pure matchCredits() in points.ts over a generic transaction list, so a future bank feed can reuse it; PDF credit lines are imported as Adjustment rows to share CSV dedupe.
+- Display names use firstName() in family-data.ts; people rename themselves only via the set_my_name DB function.
+- Manual points entry shares PointsFields and startingPointsBalance(); available plus pending are saved together to avoid divergent setup and update math.
+- Manual points saves share manualPointsSnapshot() and persist browser-local as_of_date; estimates use that date or localDate(recorded_at) for legacy rows. Never use a fixed time zone; CSV imports never mutate renewal dates.
+- First-upload dates use firstUploadStartDate() after browser hydration: the earlier of local January 1 and the latest renewal on or before today.
+- reconcileStatement() uses computeLines() to learn only a unique AI-only whole-merchant move matching all six lines within one point.
+- Available vs pending display comes from pure splitPoints() in points.ts; all math still uses the snapshot total. Chase "Offer:" rows are zero-bucket and never credits; credit periods use transaction date.
+- credit_usage keeps auto_amount (recomputed by syncCredits via autoCreditAmounts in credit-auto.ts) and nullable manual_amount (user edits); display = manual ?? auto.
+- Unrecognized perk-credit answers live in credit_label_memory (family-wide, keyed by labelKey() in points.ts; "not_perk" skips silently).
+- Spend qualification and overlapping windows are pure logic in spend-unlocks.ts; spend-data.ts persists calculated unlocks without overwriting user confirmations.
+- Database changes: add a new numbered file in supabase/migrations/ AND tell the owner to paste it into the Supabase SQL Editor (Supabase does not auto-apply from GitHub). supabase/setup.sql is the one-shot fresh-install script.
+- Never commit secrets. Keys live in Vercel environment variables (see .env.example).

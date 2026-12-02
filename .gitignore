@@ -1,0 +1,13 @@
+node_modules
+dist
+.output
+.vercel
+.nitro
+.tanstack
+.vinxi
+*.log
+.DS_Store
+# Secrets — never commit real keys
+.env
+.env.*
+!.env.example

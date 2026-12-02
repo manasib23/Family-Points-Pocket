@@ -37,7 +37,7 @@ function CardsScreen({ d }: { d: FamilyData }) {
 
   return (
     <>
-      <PageHeader title="Family" subtitle={isAdmin ? "Add people and their cards" : "Only the family admin can make changes here"} />
+      <PageHeader title="Family" subtitle={isAdmin ? "Add people and their cards" : "You can add your own card. The family admin manages everyone else."} />
       <div className="space-y-4 px-5">
         {d.me && <MyName d={d} />}
         {d.members.map((m) => (
@@ -123,12 +123,12 @@ function MemberBlock({ m, d, isAdmin, run }: { m: Member; d: FamilyData; isAdmin
         ))}
         {cards.length === 0 && <li className="text-lg text-muted-foreground">No cards yet.</li>}
       </ul>
-      {isAdmin &&
+      {(isAdmin || isMe) &&
         (adding ? (
           <AddCardWizard memberId={m.id} d={d} onDone={() => setAdding(false)} />
         ) : (
           <button onClick={() => setAdding(true)} className="mt-3 flex h-14 items-center gap-2 text-lg font-bold text-primary">
-            <Plus className="size-6" /> Add a card for {firstName(m.name)}
+            <Plus className="size-6" /> {isMe ? "Add your card" : `Add a card for ${firstName(m.name)}`}
           </button>
         ))}
     </div>

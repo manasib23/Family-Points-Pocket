@@ -15,11 +15,11 @@ import type { SpendAnswer } from "@/lib/spend-unlocks";
 import { syncCredits } from "@/lib/activity";
 
 type Step = "fee" | "points" | "renewal" | "spend" | "upload";
-const TITLES: Record<Step, string> = { fee: "Yearly fee", points: "Current points", renewal: "Card renewal date", spend: "Have you hit $75K on this card?", upload: "Upload your Chase activity" };
+const TITLES: Record<Step, string> = { fee: "Yearly fee", points: "Current points", renewal: "Card renewal date", spend: "Which credits are unlocked?", upload: "Upload your Chase activity" };
 
 /** Add a card one step at a time: fee, points, renewal date, $75K perks (Reserve only), then CSV upload.
  *  The card saves when "Add card" is tapped; the upload step comes after because it needs the saved card. */
-export function AddCardWizard({ memberId, d, onDone }: { memberId: string; d: Pick<FamilyData, "familyId">; onDone: () => void }) {
+export function AddCardWizard({ memberId, d, onDone, onCancel, cancelLabel = "Cancel" }: { memberId: string; d: Pick<FamilyData, "familyId">; onDone: () => void; onCancel?: () => void; cancelLabel?: string }) {
   const product = DEFAULT_PRODUCT;
   const steps: Step[] = getProduct(product.id).id === "sapphire_reserve" ? ["fee", "points", "renewal", "spend", "upload"] : ["fee", "points", "renewal", "upload"];
   const [i, setI] = useState(0);
@@ -151,7 +151,7 @@ export function AddCardWizard({ memberId, d, onDone }: { memberId: string; d: Pi
         <Button onClick={next} disabled={busy} className={bigButton}>{busy ? "Saving…" : saveStep ? "Add card" : "Next"}</Button>
       </div>
       )}
-      {i === 0 && !saved.card && <button type="button" onClick={onDone} className="h-12 w-full text-lg font-bold text-muted-foreground">Cancel</button>}
+      {i === 0 && !saved.card && <button type="button" onClick={onCancel ?? onDone} className="h-12 w-full text-lg font-bold text-muted-foreground">{cancelLabel}</button>}
     </div>
   );
 }

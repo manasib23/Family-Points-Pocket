@@ -206,6 +206,8 @@ export type Database = {
           family_id: string
           id: string
           name: string
+          onboarded_at: string | null
+          card_plan: string | null
           role: string
           user_id: string | null
         }
@@ -215,6 +217,8 @@ export type Database = {
           family_id: string
           id?: string
           name: string
+          onboarded_at?: string | null
+          card_plan?: string | null
           role?: string
           user_id?: string | null
         }
@@ -224,6 +228,8 @@ export type Database = {
           family_id?: string
           id?: string
           name?: string
+          onboarded_at?: string | null
+          card_plan?: string | null
           role?: string
           user_id?: string | null
         }
@@ -500,6 +506,7 @@ export type Database = {
       is_family_admin: { Args: never; Returns: boolean }
       member_family_id: { Args: { _member: string }; Returns: string }
       my_family_id: { Args: never; Returns: string }
+      finish_my_setup: { Args: never; Returns: undefined }
       set_my_name: { Args: { _name: string }; Returns: undefined }
     }
     Enums: {

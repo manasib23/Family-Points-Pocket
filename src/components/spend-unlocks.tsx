@@ -16,7 +16,7 @@ const DOLLAR_KEYS = ["southwest", "shops"];
 const STATUS_KEYS = ["hyatt_explorist", "ihg_diamond", "swa_alist"];
 const goodThrough = (end: string) => `Dec 31, ${end.slice(0, 4)}`;
 
-export function SpendUnlocks({ cards, d }: { cards: Card[]; d: FamilyData }) {
+export function SpendUnlocks({ cards, d, onEdit }: { cards: Card[]; d: FamilyData; onEdit: (cell: { card: Card; rule: CreditRule }) => void }) {
   const today = localDate();
   const currentYear = Number(today.slice(0, 4));
   const [selected, setSelected] = useState<Card | null>(null);
@@ -102,12 +102,12 @@ export function SpendUnlocks({ cards, d }: { cards: Card[]; d: FamilyData }) {
         const st = creditState(card, rule, d.usage);
         const full = fullValue(rule);
         const u = usageStatus(st.used, full);
-        return <div>
+        return <button type="button" onClick={() => onEdit({ card, rule })} title="Click to edit" className="block w-full rounded-md text-left hover:bg-muted/60">
           <span className={`text-sm ${u === "used" ? "font-bold text-good" : u === "partial" ? "font-medium" : "text-muted-foreground"}`}>{usedMoney(st.used)} / {money(full)}</span>
           <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#e6eaf0]" role="progressbar" aria-valuenow={st.used} aria-valuemax={full}>
             <div className="h-full rounded-full bg-good" style={{ width: `${Math.min(100, (st.used / full) * 100)}%` }} />
           </div>
-        </div>;
+        </button>;
       },
     });
     if (!years.length) lines.push({ id: key, name: base.name, sub: "Unlocks after $75K spend", value: money(base.amount), cell: (card) => <Locked card={card} keyName={key} /> });
@@ -132,10 +132,8 @@ export function SpendUnlocks({ cards, d }: { cards: Card[]; d: FamilyData }) {
   }
 
   function Locked({ card, keyName }: { card: Card; keyName: string }) {
-    const who = cardLabel(card, d);
-    const text = isHidden(d, card.id, keyName)
-      ? `Hidden for ${who}. Turn it back on with the Show/hide button (the sliders) at the top.`
-      : `Unlocks after ${who} spends $75K on this card in a calendar year. See the progress row above.`;
+    if (isHidden(d, card.id, keyName)) return <span className="text-muted-foreground">—</span>;
+    const text = `Unlocks after ${cardLabel(card, d)} spends $75K on this card in a calendar year. See the progress row above.`;
     return <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">Locked <InfoDot text={text} /></span>;
   }
 

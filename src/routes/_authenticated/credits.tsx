@@ -35,7 +35,7 @@ const HELP_KEY = "creditsHelpHidden";
 
 function resetText(rule: CreditRule, end: Date) {
   if (rule.reset === "spend_unlock") return `Ends ${niceDate(lastDay(end))}`;
-  if (rule.reset === "one_time") return rule.expiresOn ? `Ends ${niceDate(rule.expiresOn)}` : "One time";
+  if (rule.reset === "one_time") return rule.expiresOn ? `Ends ${monthDay(new Date(`${rule.expiresOn}T00:00:00Z`))}` : "One time";
   return `Resets ${monthDay(lastDay(end))}`;
 }
 
@@ -102,7 +102,7 @@ function CreditsScreen({ d }: { d: FamilyData }) {
           <CreditTable title="Chase credits" note="Updated from your statements" rows={sections.chase} cards={cards} d={d}
             cell={(c) => <ProgressCell cell={c} d={d} onEdit={() => setSel(c)} />} />
         )}
-        <SpendUnlocks cards={cards} d={d} />
+        <SpendUnlocks cards={cards} d={d} onEdit={setSel} />
         {sections.app.length > 0 && (
           <CreditTable title="Monthly app credits" note="Check in the partner's app, then mark Used" rows={sections.app} cards={cards} d={d}
             cell={(c) => <ToggleCell cell={c} d={d} kind="app" />} />
@@ -164,12 +164,12 @@ function CreditTable({ title, note, rows, cards, d, cell }: { title: string; not
               <div className="min-w-0">
                 <p className="font-semibold leading-snug">{row.rule.name}{row.rule.unlockYear === undefined ? "" : ` · ${row.rule.unlockYear} unlock`}</p>
                 <p className="text-sm text-muted-foreground">
-                  {RESET_LABEL[row.rule.reset]}{row.rule.reset === "half_year" ? " (Jan–Jun, Jul–Dec)" : ""}{row.rule.expiresOn ? ` · ends ${niceDate(row.rule.expiresOn)}` : ""}
+                  {subLabel(row.rule)}{row.rule.reset === "half_year" ? " (Jan–Jun, Jul–Dec)" : ""}
                 </p>
               </div>
               {cards.map((c) => {
                 const hit = row.cells.find((x) => x.card.id === c.id);
-                return <div key={c.id} className="min-w-0 pr-2">{hit ? cell(hit) : <InfoDot text={blankReason(row.rule, c, d)} />}</div>;
+                return <div key={c.id} className="min-w-0 pr-2">{hit ? cell(hit) : isHidden(d, c.id, row.rule.key) ? <span className="text-muted-foreground">—</span> : <InfoDot text={blankReason(row.rule, c, d)} />}</div>;
               })}
               <span className="text-right font-bold">{row.rule.amount > 0 ? `${money(row.rule.amount)}${row.rule.reset === "monthly" ? "/mo" : ""}` : ""}</span>
             </div>
@@ -180,10 +180,16 @@ function CreditTable({ title, note, rows, cards, d, cell }: { title: string; not
   );
 }
 
+/** Gray line under a credit's name. A one-time credit ending Dec 31 is a calendar-year-only perk (e.g. "2026 only"). */
+function subLabel(rule: CreditRule) {
+  if (rule.reset !== "one_time" || !rule.expiresOn) return RESET_LABEL[rule.reset];
+  if (rule.expiresOn.endsWith("-12-31")) return `${rule.expiresOn.slice(0, 4)} only`;
+  return `One time · ends ${niceDate(rule.expiresOn)}`;
+}
+
 /** Why a person has no cell for a credit row. */
 function blankReason(rule: CreditRule, card: Card, d: FamilyData) {
   const who = cardLabel(card, d);
-  if (isHidden(d, card.id, rule.key)) return `Hidden for ${who}. Turn it back on with the Show/hide button (the sliders) at the top.`;
   if (rule.key === "ihg" && cardCredits(card, d).some((r) => r.key === "ihg_diamond"))
     return `${who} has IHG One Rewards Diamond Elite from the $75K unlock, which replaces Platinum Elite. Find it under $75K spend perks.`;
   if (!getProduct(card.product).credits.some((r) => r.key === rule.key)) return `Not included with ${who}'s ${getProduct(card.product).name}.`;

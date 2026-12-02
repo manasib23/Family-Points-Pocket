@@ -35,7 +35,7 @@ function WorthScreen({ d }: { d: FamilyData }) {
                 {paid ? <CheckCircle2 className="size-6" /> : <Clock className="size-6" />}
                 {paid ? `Yes! Paid for itself, plus ${money(used - fee)} extra.` : `Not yet — ${money(fee - used)} to go.`}
               </p>
-              <p className="mt-1 text-base text-muted-foreground">Card year ends {niceDate(end)}.</p>
+              <p className="mt-1 text-base text-muted-foreground">Your CC fee renews {niceDate(end)}.</p>
             </div>
           );
         })}

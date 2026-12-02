@@ -188,7 +188,7 @@ function HowAddStep({ m, progress, onBack, onPicked }: { m: Member; progress: nu
   async function next() {
     if (!pick) return;
     setBusy(true);
-    const { error } = await supabase.from("family_members").update({ card_plan: pick }).eq("id", m.id);
+    const { error } = await supabase.rpc("update_member", { _member: m.id, _name: null, _card_plan: pick });
     setBusy(false);
     if (error) return void toast.error("Couldn't save. Please try again.");
     await refresh();
@@ -206,23 +206,12 @@ function HowAddStep({ m, progress, onBack, onPicked }: { m: Member; progress: nu
 
 function InviteStep({ d, m, progress, onBack, onNext }: { d: FamilyData; m: Member; progress: number; onBack: () => void; onNext: () => void }) {
   const name = firstName(m.name);
-  const [email, setEmail] = useState(m.email ?? "");
   const [code, setCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const refresh = useRefreshFamily();
   async function make() {
-    const e = email.trim().toLowerCase();
-    if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return void toast.error("That email doesn't look right.");
     setBusy(true);
-    try {
-      // Saving the email also links them automatically if they sign up with it.
-      if (e !== (m.email ?? "")) {
-        const { error } = await supabase.from("family_members").update({ email: e || null }).eq("id", m.id);
-        if (error) throw error;
-      }
-      setCode(await createInvite(d.familyId, m.id));
-      await refresh();
-    } catch { toast.error("Couldn't make the invite. Please try again."); }
+    try { setCode(await createInvite(d.familyId, m.id)); }
+    catch { toast.error("Couldn't make the invite. Please try again."); }
     finally { setBusy(false); }
   }
   async function send() {
@@ -236,9 +225,7 @@ function InviteStep({ d, m, progress, onBack, onNext }: { d: FamilyData; m: Memb
     actions={code
       ? <><Primary onClick={send}>Send invite link</Primary><Secondary onClick={onNext}>Continue</Secondary></>
       : <><Primary onClick={make} disabled={busy}>{busy ? "Making invite…" : "Make invite link"}</Primary><Secondary onClick={onNext}>I'll invite them later</Secondary></>}>
-    {code
-      ? <div className="w-full rounded-2xl border border-input bg-card p-4 text-center"><p className="text-base text-muted-foreground">Invite code</p><p className="text-3xl font-bold tracking-widest">{code}</p></div>
-      : <Field label={`${name}'s email (optional)`} type="email" value={email} onChange={setEmail} hint="If they sign up with this email, they'll join your family automatically." />}
+    {code && <div className="w-full rounded-2xl border border-input bg-card p-4 text-center"><p className="text-base text-muted-foreground">Invite code</p><p className="text-3xl font-bold tracking-widest">{code}</p></div>}
   </Screen>;
 }
 

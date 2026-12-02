@@ -41,12 +41,32 @@ export function expandedCredits(product: string, unlocks: SpendUnlock[], today: 
     return windows.map((w) => ({ ...r, windowStart: w.start, expiresOn: w.end, unlockYear: w.year }));
   });
 }
-export type SouthwestAnswer = "through_this" | "next_in_use" | "next_locked" | "not_sure";
-/** Years to save as user-confirmed unlocks from the Chase Benefits Southwest card picker. */
-export function southwestUnlockYears(answers: SouthwestAnswer[], today: string): number[] {
+export type SpendAnswer = "not_hit_this" | "hit_last" | "hit_this" | "not_sure";
+/** Order shown to users: "haven't hit it" first. */
+export const SPEND_ANSWERS: SpendAnswer[] = ["not_hit_this", "hit_last", "hit_this", "not_sure"];
+/** Tap rules: "not sure" stands alone; "haven't hit this year" and "hit this year" can't both be true. */
+export function toggleSpendAnswer(picked: SpendAnswer[], a: SpendAnswer): SpendAnswer[] {
+  if (picked.includes(a)) return picked.filter((x) => x !== a);
+  if (a === "not_sure") return [a];
+  const clash: SpendAnswer | null = a === "not_hit_this" ? "hit_this" : a === "hit_this" ? "not_hit_this" : null;
+  return [...picked.filter((x) => x !== "not_sure" && x !== clash), a];
+}
+/** Years to save as user-confirmed $75K unlocks. */
+export function spendUnlockYears(answers: SpendAnswer[], today: string): number[] {
   const thisYear = Number(today.slice(0, 4));
   const years: number[] = [];
-  if (answers.includes("through_this")) years.push(thisYear - 1);
-  if (answers.includes("next_in_use")) years.push(thisYear);
+  if (answers.includes("hit_last")) years.push(thisYear - 1);
+  if (answers.includes("hit_this")) years.push(thisYear);
   return years;
+}
+export interface SouthwestTile { through: number; status: "locked" | "in_use" | "redeemed" | "other" }
+/** Map the "Credit through" boxes read off Chase's Southwest credit page to answers. */
+export function answersFromTiles(tiles: SouthwestTile[], today: string): SpendAnswer[] {
+  const thisYear = Number(today.slice(0, 4));
+  const out: SpendAnswer[] = [];
+  if (tiles.some((t) => t.through === thisYear && t.status !== "locked")) out.push("hit_last");
+  const next = tiles.filter((t) => t.through === thisYear + 1);
+  if (next.some((t) => t.status === "in_use" || t.status === "redeemed")) out.push("hit_this");
+  else if (next.some((t) => t.status === "locked")) out.push("not_hit_this");
+  return SPEND_ANSWERS.filter((a) => out.includes(a));
 }

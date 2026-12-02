@@ -6,12 +6,10 @@ import { Copy, Plus, Trash2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { PageHeader, WithFamily, bigButton, bigInput } from "@/components/page";
 import { cardLabel, firstName, useRefreshFamily, type FamilyData, type Member } from "@/lib/family-data";
-import { DEFAULT_PRODUCT, getProduct, money, niceDate } from "@/lib/benefits";
+import { getProduct, money, niceDate } from "@/lib/benefits";
 import { supabase } from "@/integrations/supabase/client";
-import { PointsFields } from "@/components/points-fields";
-import { Button } from "@/components/ui/button";
-import { manualPointsSnapshot } from "@/lib/points";
-import { SouthwestQuestion } from "@/components/southwest-question";
+import { AddCardWizard } from "@/components/add-card-wizard";
+import { SpendDialog } from "@/components/spend-question";
 import type { Card } from "@/lib/family-data";
 
 export const Route = createFileRoute("/_authenticated/cards")({
@@ -83,52 +81,13 @@ type Run = (p: PromiseLike<{ error: unknown }>, ok: string) => Promise<unknown>;
 
 function MemberBlock({ m, d, isAdmin, run }: { m: Member; d: FamilyData; isAdmin: boolean; run: Run }) {
   const [adding, setAdding] = useState(false);
-  const [openDate, setOpenDate] = useState("");
-  const [fee, setFee] = useState(String(DEFAULT_PRODUCT.defaultFee));
-  const [available, setAvailable] = useState("");
-  const [pending, setPending] = useState("0");
-  const [busy, setBusy] = useState(false);
-  const [createdCardId, setCreatedCardId] = useState<string | null>(null);
   const [swCard, setSwCard] = useState<Card | null>(null);
-  const refresh = useRefreshFamily();
   const cards = d.cards.filter((c) => c.member_id === m.id);
   const isMe = m.id === d.me?.id;
 
-  async function addCard() {
-    if (busy) return;
-    if (!openDate) return void toast.error("Please pick the renewal date.");
-    let snapshot: ReturnType<typeof manualPointsSnapshot>;
-    try { snapshot = manualPointsSnapshot("", available, pending); }
-    catch (e) { return void toast.error(e instanceof Error ? e.message : "Please check your points."); }
-    const annualFee = Number(fee);
-    if (!fee.trim() || !Number.isFinite(annualFee) || annualFee < 0) return void toast.error("Please enter a valid yearly fee.");
-    setBusy(true);
-    try {
-      let id = createdCardId;
-      let created: Card | null = id ? { id, member_id: m.id, product: DEFAULT_PRODUCT.id, card_open_date: openDate, annual_fee: Number(fee) } : null;
-      if (!id) {
-        const { data, error } = await supabase.from("cards").insert({ member_id: m.id, product: DEFAULT_PRODUCT.id, card_open_date: openDate, annual_fee: annualFee }).select("*").single();
-        if (error) throw error;
-        if (!data) throw new Error("Couldn't add the card.");
-        id = data.id;
-        created = data as Card;
-        // Retain the saved card on a points-save failure so retrying cannot add it twice.
-        setCreatedCardId(id);
-      }
-      const { error } = await supabase.from("points_snapshots").insert({ ...snapshot, card_id: id });
-      if (error) throw error;
-      toast.success("Card and points added");
-      setAdding(false); setOpenDate(""); setAvailable(""); setPending("0"); setCreatedCardId(null);
-      await refresh();
-      if (created && getProduct(created.product).id === "sapphire_reserve") setSwCard(created);
-    } catch {
-      toast.error("Couldn't finish saving. Please try Add card again.");
-    } finally { setBusy(false); }
-  }
-
   return (
     <div className="tile p-5">
-      <SouthwestQuestion card={swCard} open={swCard !== null} onClose={() => setSwCard(null)} />
+      <SpendDialog card={swCard} onClose={() => setSwCard(null)} />
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-2xl">{firstName(m.name)}</h2>
@@ -154,7 +113,7 @@ function MemberBlock({ m, d, isAdmin, run }: { m: Member; d: FamilyData; isAdmin
             <div>
               <p className="text-lg font-bold">{getProduct(c.product).name}</p>
               <p className="text-base text-muted-foreground">Renewal {niceDate(c.card_open_date)} · {money(c.annual_fee)}/yr</p>
-              {getProduct(c.product).id === "sapphire_reserve" && <button onClick={() => setSwCard(c)} className="mt-1 min-h-12 text-lg font-bold text-primary">Southwest credit status</button>}
+              {getProduct(c.product).id === "sapphire_reserve" && <button onClick={() => setSwCard(c)} className="mt-1 min-h-12 text-lg font-bold text-primary">$75K perks status</button>}
             </div>
             {isAdmin && (
               <button
@@ -171,16 +130,7 @@ function MemberBlock({ m, d, isAdmin, run }: { m: Member; d: FamilyData; isAdmin
       </ul>
       {isAdmin &&
         (adding ? (
-          <div className="mt-4 space-y-3">
-            <p className="text-lg font-bold">{DEFAULT_PRODUCT.name}</p>
-            <label htmlFor={`renewal-${m.id}`} className="block text-lg font-bold">Card renewal date</label>
-            <p className="text-base text-muted-foreground">In the Chase app or chase.com, go to Benefits and find the travel credit renewal date.</p>
-            <input id={`renewal-${m.id}`} type="date" className={bigInput} value={openDate} onChange={(e) => setOpenDate(e.target.value)} disabled={busy || !!createdCardId} />
-            <label htmlFor={`fee-${m.id}`} className="block text-lg font-bold">Yearly fee ($)</label>
-            <input id={`fee-${m.id}`} inputMode="numeric" className={bigInput} value={fee} onChange={(e) => setFee(e.target.value)} disabled={busy || !!createdCardId} />
-            <PointsFields available={available} pending={pending} onAvailable={setAvailable} onPending={setPending} disabled={busy} />
-            <Button onClick={addCard} disabled={busy} className={bigButton}>{busy ? "Saving…" : "Add card"}</Button>
-          </div>
+          <AddCardWizard memberId={m.id} onDone={() => setAdding(false)} />
         ) : (
           <button onClick={() => setAdding(true)} className="mt-3 flex h-14 items-center gap-2 text-lg font-bold text-primary">
             <Plus className="size-6" /> Add a card for {firstName(m.name)}

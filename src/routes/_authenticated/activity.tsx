@@ -133,7 +133,7 @@ function PdfUpload({ card, d, onDone }: { card: Card; d: FamilyData; onDone: () 
   return (
     <section className="tile space-y-3 p-5">
       <h2 className="flex items-center gap-2 text-2xl"><FileText className="size-6" /> 2. Monthly statement (PDF)</h2>
-      <p className="text-lg">After a statement closes (around the 24th), download it from chase.com → <b>Statements & documents</b> and upload it here. We'll check our estimate against Chase and set the real points balance. Upload the CSV for that month first.</p>
+      <p className="text-lg">After each statement closes, download it from chase.com → <b>Statements & documents</b> and upload it here. We'll check our estimate against Chase and set the real points balance. Upload the CSV for that month first.</p>
       <label className={`${bigButton} flex cursor-pointer items-center justify-center bg-primary text-primary-foreground ${busy ? "opacity-60" : ""}`}>
         {busy ? "Reading…" : "Choose statement PDF"}
         <input type="file" accept="application/pdf,.pdf" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ""; }} />

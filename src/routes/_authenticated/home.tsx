@@ -101,8 +101,7 @@ function Avatar({ name }: { name: string }) {
 /** A person with no card: their status, plus a way to resend the invite if they haven't joined. */
 function EmptyPersonRow({ m, d }: { m: Member; d: FamilyData }) {
   const [busy, setBusy] = useState(false);
-  const isAdmin = d.me?.role === "admin";
-  const canInvite = isAdmin && !m.user_id && m.card_plan !== "admin";
+  const canInvite = !m.user_id && m.card_plan !== "admin";
   async function resend() {
     setBusy(true);
     try {

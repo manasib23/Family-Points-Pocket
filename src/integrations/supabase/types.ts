@@ -508,6 +508,7 @@ export type Database = {
       my_family_id: { Args: never; Returns: string }
       finish_my_setup: { Args: never; Returns: undefined }
       set_my_name: { Args: { _name: string }; Returns: undefined }
+      update_member: { Args: { _member: string; _name: string | null; _card_plan: string | null }; Returns: undefined }
     }
     Enums: {
       [_ in never]: never

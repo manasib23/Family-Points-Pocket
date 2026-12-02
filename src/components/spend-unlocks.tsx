@@ -11,8 +11,8 @@ import { spendStatus } from "@/lib/spend-unlocks";
 import { syncCredits } from "@/lib/activity";
 import { bigInput } from "./page";
 
-const barColor = { used: "bg-good", partial: "bg-warn", unused: "bg-bad" };
-const textColor = { used: "text-good", partial: "text-warn", unused: "text-bad" };
+const barColor = { used: "bg-good", partial: "bg-good", unused: "bg-muted-foreground/30" };
+const textColor = { used: "text-good", partial: "text-foreground", unused: "text-muted-foreground" };
 const DOLLAR_KEYS = ["southwest", "shops"];
 const STATUS_KEYS = ["hyatt_explorist", "ihg_diamond", "swa_alist"];
 const goodThrough = (end: string) => `Dec 31, ${end.slice(0, 4)}`;

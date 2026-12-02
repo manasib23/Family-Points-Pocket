@@ -147,7 +147,7 @@ export function SpendUnlocks({ cards, d }: { cards: Card[]; d: FamilyData }) {
     </div>
     <div className="tile overflow-x-auto md:overflow-visible">
       <div style={{ minWidth: 220 + reserve.length * 130 + 80 + 48 }}>
-        <div className="grid items-center gap-3 border-b bg-[#f7f9fb] px-5 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground" style={{ gridTemplateColumns: cols }}>
+        <div className="grid items-center gap-3 rounded-t-2xl border-b bg-[#f7f9fb] px-5 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground" style={{ gridTemplateColumns: cols }}>
           <span>Credit</span>
           {reserve.map((c) => <span key={c.id} className="truncate">{cardLabel(c, d)}</span>)}
           <span className="text-right">Value</span>

@@ -39,5 +39,5 @@ function OAuthReturn() {
     if (ready) open();
   }, [ready, open]);
 
-  return <p>{message}</p>;
+  return <p className="p-5 text-lg">{message}</p>;
 }

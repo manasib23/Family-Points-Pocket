@@ -11,7 +11,7 @@ export function getLinkToken(): string | null {
 }
 
 export async function createLinkToken(): Promise<string> {
-  const { data, error } = await supabase.functions.invoke("create-link-token");
+  const { data, error } = await supabase.functions.invoke("bright-endpoint");
   if (error || !data?.link_token) throw new Error("Could not start bank connection");
   return data.link_token as string;
 }

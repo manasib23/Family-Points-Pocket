@@ -14,6 +14,7 @@ import { cardLabel, firstName, personStatus, unusedList, useRefreshFamily, type 
 import { createInvite, shareInvite } from "@/lib/invites";
 import { getProduct, isStale, todayUTC } from "@/lib/benefits";
 import { supabase } from "@/integrations/supabase/client";
+import ConnectBank from "@/components/ConnectBank";
 
 export const Route = createFileRoute("/_authenticated/home")({
   head: () => ({ meta: [{ title: "Home — Family Card Perks" }, { name: "description", content: "Everyone's points and unused credits." }, { property: "og:title", content: "Home — Family Card Perks" }, { property: "og:description", content: "Everyone's points and unused credits." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -75,7 +76,8 @@ function HomeScreen({ d }: { d: FamilyData }) {
         <Link to="/activity" className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-input bg-card font-semibold text-primary md:hidden">
           <Upload className="size-5" /> Upload Chase activity or statement
         </Link>
-
+<ConnectBank />
+        
         {unused.length > 0 && (
           <div className="rounded-3xl border border-bad/30 bg-bad-soft p-5">
             <h2 className="flex items-center gap-2 text-2xl text-bad">

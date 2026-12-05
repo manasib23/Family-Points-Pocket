@@ -17,7 +17,7 @@ export async function createLinkToken(): Promise<string> {
 }
 
 export async function saveConnection(public_token: string, institution_name?: string) {
-  const { error } = await supabase.functions.invoke("exchange-public-token", {
+const { error } = await supabase.functions.invoke("smart-worker", {
     body: { public_token, institution_name },
   });
   localStorage.removeItem(TOKEN_KEY);

@@ -23,7 +23,7 @@ function OAuthReturn() {
 
   const { open, ready } = usePlaidLink({
     token,
-    receivedRedirectUri: redirectUri,
+    ...(redirectUri ? { receivedRedirectUri: redirectUri } : {}),
     onSuccess: async (public_token, metadata) => {
       try {
         await saveConnection(public_token, metadata.institution?.name);

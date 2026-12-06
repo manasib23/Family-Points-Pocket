@@ -3,10 +3,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Landmark } from "lucide-react";
 import { bigButton } from "@/components/page";
+import { CreditSummary } from "@/components/credit-summary";
 import { UploadProgress } from "@/components/upload-progress";
 import { niceDate } from "@/lib/benefits";
 import { classifyMerchants } from "@/lib/classify.functions";
-import { importRows } from "@/lib/activity";
+import { importRows, type MatchInput, type MatchedCredit } from "@/lib/activity";
 import { getPlaidAccounts, getPlaidRows, type PlaidAccount } from "@/lib/plaid";
 import type { CsvRow } from "@/lib/points";
 import type { Card, FamilyData } from "@/lib/family-data";
@@ -18,6 +19,7 @@ export function PlaidSync({ card, d, onDone }: { card: Card; d: Pick<FamilyData,
   const [accountId, setAccountId] = useState("");
   const [rows, setRows] = useState<CsvRow[] | null>(null);
   const [result, setResult] = useState<string | null>(null);
+  const [found, setFound] = useState<{ matched: MatchedCredit[]; unmatched: MatchInput[] } | null>(null);
   const [prog, setProg] = useState<{ pct: number; label: string } | null>(null);
   const onProgress = (pct: number, label: string) => setProg({ pct, label });
 
@@ -29,7 +31,7 @@ export function PlaidSync({ card, d, onDone }: { card: Card; d: Pick<FamilyData,
   }
 
   async function findAccounts() {
-    setResult(null); setRows(null);
+    setResult(null); setFound(null); setRows(null);
     const list = await run(getPlaidAccounts, "Couldn't load your accounts.");
     if (!list) return;
     setAccounts(list);
@@ -38,7 +40,7 @@ export function PlaidSync({ card, d, onDone }: { card: Card; d: Pick<FamilyData,
   }
 
   async function load(id: string) {
-    setAccountId(id); setRows(null); setResult(null);
+    setAccountId(id); setRows(null); setResult(null); setFound(null);
     if (!id) return;
     const r = await run(() => getPlaidRows(id), "Couldn't load transactions.");
     if (r) setRows(r);
@@ -47,10 +49,12 @@ export function PlaidSync({ card, d, onDone }: { card: Card; d: Pick<FamilyData,
   async function doImport() {
     if (!rows) return;
     await run(async () => {
+      setResult(null); setFound(null);
       onProgress(5, "Starting…");
       const r = await importRows(card, d.familyId, rows, classify, onProgress);
       onProgress(100, "Done");
       setResult(`Added ${r.added} row${r.added === 1 ? "" : "s"} from Chase.`);
+      setFound({ matched: r.found, unmatched: r.unmatched });
       if (r.aiError) toast.warning(r.aiError);
       await onDone();
     }, "Couldn't import those transactions.");
@@ -82,6 +86,7 @@ export function PlaidSync({ card, d, onDone }: { card: Card; d: Pick<FamilyData,
       )}
       {prog && <UploadProgress {...prog} />}
       {result && <p className="rounded-2xl bg-good-soft p-4 text-lg">{result}</p>}
+      {found && <CreditSummary card={card} familyId={d.familyId} found={found} onDone={onDone} />}
     </section>
   );
 }

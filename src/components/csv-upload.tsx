@@ -10,6 +10,7 @@ import { classifyMerchants } from "@/lib/classify.functions";
 import { assignCredit, importRows, type MatchInput, type MatchedCredit } from "@/lib/activity";
 import { firstUploadStartDate, parseChaseCsv } from "@/lib/points";
 import type { Card, FamilyData } from "@/lib/family-data";
+import { PlaidSync } from "@/components/plaid-sync";
 
 export function CsvUpload({ card, d, onDone }: { card: Card; d: Pick<FamilyData, "familyId">; onDone: () => Promise<void> }) {
   const hydrated = useHydrated();
@@ -36,6 +37,8 @@ export function CsvUpload({ card, d, onDone }: { card: Card; d: Pick<FamilyData,
     } finally { setBusy(false); setProg(null); }
   }
   return (
+    <div className="space-y-4">
+    <PlaidSync card={card} d={d} onDone={onDone} />
     <section className="tile space-y-3 p-5">
       <h2 className="flex items-center gap-2 text-2xl"><Upload className="size-6" /> 1. Card activity (CSV)</h2>
       <ol className="list-decimal space-y-1 pl-6 text-lg">
@@ -52,6 +55,7 @@ export function CsvUpload({ card, d, onDone }: { card: Card; d: Pick<FamilyData,
       {result && <p className="rounded-2xl bg-good-soft p-4 text-lg">{result}</p>}
       {found && <CreditSummary card={card} familyId={d.familyId} found={found} onDone={onDone} />}
     </section>
+    </div>
   );
 }
 

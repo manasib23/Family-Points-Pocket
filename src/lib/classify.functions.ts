@@ -1,14 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { BUCKETS } from "./points";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-const RULES = `You classify Chase Sapphire Reserve purchases into ONE Ultimate Rewards earning bucket.
-Buckets: chase_travel (8x, CL *Chase Travel / TRIPCHRG), hotels (4x, hotels/resorts paid direct incl. foreign; Airbnb/VRBO are NOT hotels), flights (4x, airlines incl. small seat/bag fees), dining (3x, restaurants, bars, cafés, coffee, ice cream, delis, fast food, food delivery; TST* prefix strong signal; Levy/Compass venue food = dining), lyft (5x, Lyft rides/bikes/Divvy/Pink; Lyft cancel fee is other), other (1x, groceries, pharmacy, Amazon, Target, gas, Uber, transit, parking, car rental, Airbnb, tuition, subscriptions, retail, bakeries, airport grab-and-go like Hudson/CIBO EXPRESS), zero (payments, fees, interest, statement credits).
+const RULES = `You classify Chase Sapphire purchases into ONE Ultimate Rewards earning bucket. Do not consider any specific card's earn rates; just pick the category.
+Buckets: chase_travel (CL *Chase Travel / TRIPCHRG), hotels (hotels/resorts paid direct incl. foreign; Airbnb/VRBO are NOT hotels), flights (airlines incl. small seat/bag fees), dining (restaurants, bars, cafés, coffee, ice cream, delis, fast food, food delivery; TST* prefix strong signal; Levy/Compass venue food = dining), lyft (Lyft rides/bikes/Divvy/Pink; Lyft cancel fee is other), streaming (video, music and similar subscription streaming services such as Netflix, Spotify, Hulu), gas_ev (gas stations and EV charging), online_groceries (online grocery delivery or pickup such as Instacart; in-store grocery is other), vacation_rentals (Airbnb, VRBO and similar short-term rentals), other_travel (car rental, rideshare other than Lyft, transit, parking, tolls, cruises, trains, buses, travel agencies), other (in-store groceries, pharmacy, Amazon, Target, tuition, other subscriptions, retail, bakeries, airport grab-and-go like Hudson/CIBO EXPRESS), zero (payments, fees, interest, statement credits).
 Chase's own "Category" column is only a hint (it may call an aquarium Food & Drink).
 Use confidence "Low" for gray-zone calls, "High" when obvious.
 Reply ONLY with JSON, no prose and no code fences: {"results":[{"i":number,"bucket":string,"reason":"one short line","confidence":"High"|"Low"}]}`;
-
-const BUCKETS = ["chase_travel", "hotels", "flights", "dining", "lyft", "other", "zero"] as const;
 
 // Small, fast, cheap model is plenty for merchant categorization.
 const MODEL = process.env["ANTHROPIC_MODEL"] || "claude-haiku-5-5";

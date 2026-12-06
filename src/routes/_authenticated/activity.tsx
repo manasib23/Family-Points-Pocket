@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import type { Reconciliation } from "@/lib/reconciliation";
 import { CreditSummary, CsvUpload, UploadProgress } from "@/components/csv-upload";
 import { loadPointsSplit, correctBucket, importRows, loadTx, saveStatement, type MatchInput, type MatchedCredit, type TxRow } from "@/lib/activity";
-import { localDate, BUCKETS, BUCKET_LABEL, LINES, LINE_LABEL, linesTotal, parseStatementText, parsePdfCredits, type Bucket, type Lines } from "@/lib/points";
+import { localDate, BUCKETS, bucketLabel, LINES, LINE_LABEL, linesTotal, parseStatementText, parsePdfCredits, type Bucket, type Lines } from "@/lib/points";
 
 export const Route = createFileRoute("/_authenticated/activity")({
   head: () => ({ meta: [{ title: "Upload Chase activity — Family Card Perks" }, { name: "description", content: "Upload Chase activity and statements to estimate points and track credits." }, { property: "og:title", content: "Upload Chase activity — Family Card Perks" }, { property: "og:description", content: "Upload Chase activity and statements to estimate points and track credits." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -165,11 +165,12 @@ function PdfUpload({ card, d, onDone }: { card: Card; d: FamilyData; onDone: () 
       {res && (
         <div className="space-y-2 rounded-2xl bg-secondary p-4">
           <p className="text-lg">
-            {res.recon.kind === "matched" ? "Matched Chase exactly"
-              : res.recon.kind === "learned" ? `Learned 1 merchant: ${res.recon.merchant} is ${BUCKET_LABEL[res.recon.bucket]}`
+            {res.recon.kind === "skipped" ? "Statement saved. Comparing against Chase isn't available for this card yet."
+              : res.recon.kind === "matched" ? "Matched Chase exactly"
+              : res.recon.kind === "learned" ? `Learned 1 merchant: ${res.recon.merchant} is ${bucketLabel(res.recon.bucket, card.product)}`
               : `Off by ${Math.abs(res.total - res.estTotal).toLocaleString()} points this month${res.balanceCorrected ? ", balance corrected to Chase's number" : ", no Chase balance provided"}`}
           </p>
-          <table className="w-full text-lg">
+          {res.recon.kind !== "skipped" && <table className="w-full text-lg">
             <thead><tr className="text-left text-base text-muted-foreground"><th>Line</th><th className="text-right">Ours</th><th className="text-right">Chase</th></tr></thead>
             <tbody>
               {LINES.map((k) => (
@@ -178,7 +179,7 @@ function PdfUpload({ card, d, onDone }: { card: Card; d: FamilyData; onDone: () 
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table>}
         </div>
       )}
     </section>
@@ -207,7 +208,7 @@ function TxList({ card, d, rows, loading, onDone }: { card: Card; d: FamilyData;
             </div>
             <p className="text-base text-muted-foreground">{niceDate(r.post_date ?? r.date)} · {r.reason}</p>
             <select aria-label={`Category for ${r.merchant_raw}`} className="h-12 w-full rounded-xl border border-input bg-card px-3 text-lg" value={r.bucket ?? "other"} onChange={(e) => change(r, e.target.value as Bucket)}>
-              {BUCKETS.map((b) => <option key={b} value={b}>{BUCKET_LABEL[b]}</option>)}
+              {BUCKETS.map((b) => <option key={b} value={b}>{bucketLabel(b, card.product)}</option>)}
             </select>
           </li>
         ))}

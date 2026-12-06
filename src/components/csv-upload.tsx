@@ -4,13 +4,13 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Upload } from "lucide-react";
 import { bigButton } from "@/components/page";
-import { Progress as Bar } from "@/components/ui/progress";
 import { getProduct, money as fmtMoney, niceDate } from "@/lib/benefits";
 import { classifyMerchants } from "@/lib/classify.functions";
 import { assignCredit, importRows, type MatchInput, type MatchedCredit } from "@/lib/activity";
 import { firstUploadStartDate, parseChaseCsv } from "@/lib/points";
 import type { Card, FamilyData } from "@/lib/family-data";
 import { PlaidSync } from "@/components/plaid-sync";
+import { UploadProgress } from "@/components/upload-progress";
 
 export function CsvUpload({ card, d, onDone }: { card: Card; d: Pick<FamilyData, "familyId">; onDone: () => Promise<void> }) {
   const hydrated = useHydrated();
@@ -55,15 +55,6 @@ export function CsvUpload({ card, d, onDone }: { card: Card; d: Pick<FamilyData,
       {result && <p className="rounded-2xl bg-good-soft p-4 text-lg">{result}</p>}
       {found && <CreditSummary card={card} familyId={d.familyId} found={found} onDone={onDone} />}
     </section>
-    </div>
-  );
-}
-
-export function UploadProgress({ pct, label }: { pct: number; label: string }) {
-  return (
-    <div className="space-y-2" role="status" aria-live="polite">
-      <Bar value={pct} className="h-3" />
-      <p className="text-lg text-muted-foreground">{label} {Math.round(pct)}%</p>
     </div>
   );
 }

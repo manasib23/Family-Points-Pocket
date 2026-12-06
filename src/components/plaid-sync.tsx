@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Landmark } from "lucide-react";
 import { bigButton } from "@/components/page";
-import { UploadProgress } from "@/components/csv-upload";
+import { UploadProgress } from "@/components/upload-progress";
 import { niceDate } from "@/lib/benefits";
 import { classifyMerchants } from "@/lib/classify.functions";
 import { importRows } from "@/lib/activity";

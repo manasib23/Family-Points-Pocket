@@ -85,7 +85,7 @@ describe("CSV + rules", () => {
     expect(dedupeKey(a!)).toBe(dedupeKey({ ...a! }));
   });
   it("Airbnb is 1x, Lyft cancel fee is 1x, TST* is dining but flagged", () => {
-    expect(ruleBucket("AIRBNB * HM123")!.bucket).toBe("other");
+    expect(ruleBucket("AIRBNB * HM123")!.bucket).toBe("vacation_rentals");
     expect(ruleBucket("LYFT *CANCEL FEE")!.bucket).toBe("other");
     expect(ruleBucket("TST*RADIUS")).toMatchObject({ bucket: "dining", confidence: "Low" });
     expect(ruleBucket("TST*GANGNAM MARKET")!.bucket).toBe("other");

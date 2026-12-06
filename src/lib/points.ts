@@ -171,7 +171,7 @@ export function ruleBucket(desc: string): RuleResult | null {
   if (/INSTACART|FRESHDIRECT|THRIVE MARKET|PEAPOD/.test(d)) return hit("online_groceries", "Online grocery service");
   if (/CHARGEPOINT|EVGO|TESLA SUPERCHARGER|ELECTRIFY AMERICA/.test(d)) return hit("gas_ev", "EV charging");
   if (/DOORDASH|\bDD \*/.test(d)) return hit("dining", "Food delivery counts as dining");
-  if (/AIRBNB|VRBO/.test(d)) return hit("other", "Airbnb/VRBO aren't hotels");
+  if (/AIRBNB|VRBO/.test(d)) return hit("vacation_rentals", "Airbnb/VRBO are vacation rentals, not hotels");
   if (/ALASKA AIR|UNITED|AVELO|DELTA|AMERICAN AIR|AA\.COM|SOUTHWEST|JETBLUE|SPIRIT AIR|FRONTIER|AIR CANADA|BRITISH AIRWAYS|LUFTHANSA|AIR FRANCE|KLM|HAWAIIAN AIR/.test(d)) return hit("flights", "Airline booked direct");
   if (/\bHTL\b|HOTEL|RESORT|MARRIOTT|HILTON|HYATT|\bIHG\b|WESTIN|SHERATON|FOUR SEASONS/.test(d)) return hit("hotels", "Hotel booked direct");
   if (/LEVY|COMPASS/.test(d)) return hit("dining", "Venue food service counts as dining", "Low");

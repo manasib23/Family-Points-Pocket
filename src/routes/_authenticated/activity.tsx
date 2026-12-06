@@ -11,7 +11,8 @@ import { niceDate } from "@/lib/benefits";
 import { classifyMerchants } from "@/lib/classify.functions";
 import { Button } from "@/components/ui/button";
 import type { Reconciliation } from "@/lib/reconciliation";
-import { CreditSummary, CsvUpload, UploadProgress } from "@/components/csv-upload";
+import { CreditSummary, CsvUpload } from "@/components/csv-upload";
+import { UploadProgress } from "@/components/upload-progress";
 import { loadPointsSplit, correctBucket, importRows, loadTx, saveStatement, type MatchInput, type MatchedCredit, type TxRow } from "@/lib/activity";
 import { localDate, BUCKETS, bucketLabel, LINES, LINE_LABEL, linesTotal, parseStatementText, parsePdfCredits, type Bucket, type Lines } from "@/lib/points";
 

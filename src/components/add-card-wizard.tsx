@@ -7,21 +7,23 @@ import { ScreenshotReader } from "@/components/screenshot-reader";
 import { CsvUpload } from "@/components/csv-upload";
 import { SpendQuestion } from "@/components/spend-question";
 import { supabase } from "@/integrations/supabase/client";
-import { DEFAULT_PRODUCT, getProduct } from "@/lib/benefits";
+import { CARD_PRODUCTS, DEFAULT_PRODUCT, getProduct } from "@/lib/benefits";
 import { useRefreshFamily, type Card, type FamilyData } from "@/lib/family-data";
 import { manualPointsSnapshot } from "@/lib/points";
 import { saveSpendAnswers } from "@/lib/spend-data";
 import type { SpendAnswer } from "@/lib/spend-unlocks";
 import { syncCredits } from "@/lib/activity";
 
-type Step = "fee" | "points" | "renewal" | "spend" | "upload";
-const TITLES: Record<Step, string> = { fee: "Yearly fee", points: "Current points", renewal: "Card renewal date", spend: "Which credits are unlocked?", upload: "Upload your Chase activity" };
+type Step = "product" | "fee" | "points" | "renewal" | "spend" | "upload";
+const TITLES: Record<Step, string> = { product: "Which card?", fee: "Yearly fee", points: "Current points", renewal: "Card renewal date", spend: "Which credits are unlocked?", upload: "Upload your Chase activity" };
 
 /** Add a card one step at a time: fee, points, renewal date, $75K perks (Reserve only), then CSV upload.
  *  The card saves when "Add card" is tapped; the upload step comes after because it needs the saved card. */
+
 export function AddCardWizard({ memberId, d, onDone, onCancel, cancelLabel = "Cancel" }: { memberId: string; d: Pick<FamilyData, "familyId">; onDone: () => void; onCancel?: () => void; cancelLabel?: string }) {
-  const product = DEFAULT_PRODUCT;
-  const steps: Step[] = getProduct(product.id).id === "sapphire_reserve" ? ["fee", "points", "renewal", "spend", "upload"] : ["fee", "points", "renewal", "upload"];
+    const [productId, setProductId] = useState(DEFAULT_PRODUCT.id);
+  const product = getProduct(productId);
+  const steps: Step[] = product.id === "sapphire_reserve" ? ["product", "fee", "points", "renewal", "spend", "upload"] : ["product", "fee", "points", "renewal", "upload"];
   const [i, setI] = useState(0);
   const [fee, setFee] = useState(String(product.defaultFee));
   const [available, setAvailable] = useState("");
@@ -98,7 +100,22 @@ export function AddCardWizard({ memberId, d, onDone, onCancel, cancelLabel = "Ca
         </div>
       </div>
       <h3 className="text-xl font-bold">{TITLES[step]}</h3>
-
+      {step === "product" && (
+        <div className="space-y-3">
+          <p className="text-base text-muted-foreground">Pick the Chase card you're adding.</p>
+          {Object.values(CARD_PRODUCTS).map((p) => {
+            const on = p.id === productId;
+            return (
+              <button key={p.id} type="button" aria-pressed={on} disabled={locked}
+                onClick={() => { setProductId(p.id); setFee(String(p.defaultFee)); }}
+                className={`flex w-full items-center gap-4 rounded-2xl p-4 text-left disabled:opacity-60 ${on ? "border-2 border-primary bg-primary/5" : "border-[1.5px] border-input bg-card"}`}>
+                <span className={`flex size-6 shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-primary" : "border-muted-foreground/40"}`}>{on && <span className="size-3 rounded-full bg-primary" />}</span>
+                <span><span className="block text-lg font-bold">{p.name}</span><span className="block text-base text-muted-foreground">${p.defaultFee} a year</span></span>
+              </button>
+            );
+          })}
+        </div>
+      )}
       {step === "fee" && (
         <div className="space-y-1">
           <label htmlFor={`${id}-fee`} className="block text-lg font-bold">Yearly fee ($)</label>

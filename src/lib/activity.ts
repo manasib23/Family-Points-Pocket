@@ -2,10 +2,10 @@
 // Designed so a future Plaid feed can call importRows() with the same row shape.
 import { supabase } from "@/integrations/supabase/client";
 import { currentPeriod, fullValue, getProduct, parseISO, toISO } from "./benefits";
-import { labelKey, NOT_PERK, type LabelMemory, isChaseOffer, splitPoints, localDate, computeLines, creditKeyFor, matchCredits, type MatchInput, type MatchedCredit, dedupeKey, linesTotal, merchantKey, ruleBucket, txKind, LINES, BUCKET_RATE, type Bucket, type CsvRow, type EstTx, type Lines, type LineKey } from "./points";
+import { labelKey, NOT_PERK, type LabelMemory, isChaseOffer, splitPoints, localDate, computeLines, creditKeyFor, matchCredits, type MatchInput, type MatchedCredit, dedupeKey, linesTotal, merchantKey, ruleBucket, txKind, LINES, bucketRate, estimatePoints, rateProduct, type Bucket, type CsvRow, type EstTx, type Lines, type LineKey } from "./points";
 import type { Card } from "./family-data";
 import { KNOWN_MERCHANTS } from "./known-merchants";
-import { reconcileStatement } from "./reconciliation";
+import { reconcileStatement, type Reconciliation } from "./reconciliation";
 import { autoCreditAmounts, effectiveUsed } from "./credit-auto";
 import { syncUnlocks } from "./spend-data";
 
@@ -97,7 +97,7 @@ export async function importRows(card: Card, familyId: string, rows: CsvRow[], c
     return [{
     card_id: card.id, date: r.transactionDate, post_date: r.postDate, merchant_raw: r.description, amount: r.amount, category: r.category || null,
     tx_type: r.type, bucket: category.bucket, confidence: category.confidence, reason: category.reason, categorized_by: category.by,
-    multiplier: BUCKET_RATE[(category.bucket ?? "other") as Bucket] ?? 1, confirmed: category.by === "memory" || category.by === "known", dedupe_key: key,
+    multiplier: bucketRate((category.bucket ?? "other") as Bucket, card.product), confirmed: category.by === "memory" || category.by === "known", dedupe_key: key,
   }]; });
   onProgress(65, "Saving purchases…");
   for (let i = 0; i < insert.length; i += 200) {
@@ -160,7 +160,7 @@ export async function refreshEstimate(card: Card) {
   else if (snap) { base = snap.balance; since = snapDate; }
   const txs = (await loadTx(card.id)).map(toEst).filter((t) => t.postDate > since);
   if (!txs.length) return null;
-  const est = linesTotal(computeLines(txs));
+  const est = estimatePoints(txs, card.product);
   const balance = base + est;
   const { error } = await supabase.from("points_snapshots").insert({ card_id: card.id, balance, is_estimate: true, source: "csv" });
   if (error) throw error;
@@ -171,19 +171,23 @@ export interface StatementInput { periodStart: string; periodEnd: string; lines:
 
 export async function saveStatement(card: Card, s: StatementInput, familyId: string) {
   const txs = (await loadTx(card.id)).filter((t) => { const d = t.post_date ?? t.date; return d >= s.periodStart && d <= s.periodEnd; });
-  const recon = reconcileStatement(txs.map((tx) => ({ ...toEst(tx), id: tx.id, merchant: tx.merchant_raw, categorizedBy: tx.categorized_by })), s.lines);
+  // Preferred has no six-line statement summary to compare against yet, so it skips reconciliation.
+  const zeroLines = Object.fromEntries(LINES.map((k) => [k, 0])) as Lines;
+  const recon: Reconciliation = rateProduct(card.product) === "sapphire_preferred"
+    ? { kind: "skipped", lines: zeroLines }
+    : reconcileStatement(txs.map((tx) => ({ ...toEst(tx), id: tx.id, merchant: tx.merchant_raw, categorizedBy: tx.categorized_by })), s.lines);
   if (recon.kind === "learned") {
-    const { error } = await supabase.from("transactions").update({ bucket: recon.bucket, multiplier: BUCKET_RATE[recon.bucket], categorized_by: "recon", reason: "Learned from your statement", confidence: "High", confirmed: true }).eq("card_id", card.id).in("id", recon.ids);
+    const { error } = await supabase.from("transactions").update({ bucket: recon.bucket, multiplier: bucketRate(recon.bucket, card.product), categorized_by: "recon", reason: "Learned from your statement", confidence: "High", confirmed: true }).eq("card_id", card.id).in("id", recon.ids);
     if (error) throw error;
     const { error: memoryError } = await supabase.from("merchant_memory").upsert({ family_id: familyId, merchant_key: recon.merchantKey, bucket: recon.bucket, updated_at: new Date().toISOString() }, { onConflict: "family_id,merchant_key" });
     if (memoryError) throw memoryError;
   }
-  if (recon.kind !== "off" && txs.length) {
+  if (recon.kind !== "off" && recon.kind !== "skipped" && txs.length) {
     const { error } = await supabase.from("transactions").update({ confirmed: true }).eq("card_id", card.id).in("id", txs.map((tx) => tx.id));
     if (error) throw error;
   }
   const est = recon.lines;
-  const estTotal = linesTotal(est);
+  const estTotal = recon.kind === "skipped" ? estimatePoints(txs.map(toEst), card.product) : linesTotal(est);
   const { error } = await supabase.from("statements").upsert({
     card_id: card.id, period_start: s.periodStart, period_end: s.periodEnd, chase_buckets: s.lines, estimated_buckets: est,
     chase_total: s.total, estimated_total: estTotal, new_balance: s.newBalance,
@@ -198,8 +202,7 @@ export async function saveStatement(card: Card, s: StatementInput, familyId: str
 }
 
 export async function correctBucket(card: Card, familyId: string, tx: TxRow, bucket: Bucket) {
-  const rate: Record<Bucket, number> = { chase_travel: 8, hotels: 4, flights: 4, dining: 3, lyft: 5, other: 1, zero: 0 };
-  const { error } = await supabase.from("transactions").update({ bucket, multiplier: rate[bucket], confidence: "High", reason: "Corrected by you", categorized_by: "manual", confirmed: true, needs_review: false }).eq("id", tx.id);
+  const { error } = await supabase.from("transactions").update({ bucket, multiplier: bucketRate(bucket, card.product), confidence: "High", reason: "Corrected by you", categorized_by: "manual", confirmed: true, needs_review: false }).eq("id", tx.id);
   if (error) throw error;
   await supabase.from("merchant_memory").upsert({ family_id: familyId, merchant_key: merchantKey(tx.merchant_raw), bucket, updated_at: new Date().toISOString() }, { onConflict: "family_id,merchant_key" });
   await refreshEstimate(card);
@@ -236,5 +239,5 @@ export async function loadPointsSplit(card: Card, today: string) {
   else if (snap && snapDate) base = { available: snap.available ?? snap.balance, pending: snap.available != null ? snap.pending ?? 0 : 0, asOf: snapDate, fromStatement: false };
   else return null;
   const txs = (await loadTx(card.id)).map(toEst);
-  return splitPoints(base, txs, closeDay, today);
+  return splitPoints(base, txs, closeDay, today, card.product);
 }

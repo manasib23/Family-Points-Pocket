@@ -1,4 +1,5 @@
 // Pure points-estimation + statement helpers. No network, no AI — easy to test.
+import { getProduct } from "./benefits";
 /** Manual balances include pending points, so uploads must not add them again. */
 export function startingPointsBalance(available: string, pending: string): number {
   const parse = (value: string) => {
@@ -36,18 +37,41 @@ export function firstUploadStartDate(cardOpenDate: string, today = new Date()): 
   return localDate(renewal) < `${year}-01-01` ? localDate(renewal) : `${year}-01-01`;
 }
 
-export type Bucket = "chase_travel" | "hotels" | "flights" | "dining" | "lyft" | "other" | "zero";
-export const BUCKETS: Bucket[] = ["chase_travel", "hotels", "flights", "dining", "lyft", "other", "zero"];
-export const BUCKET_LABEL: Record<Bucket, string> = {
-  chase_travel: "Chase Travel (8x)",
-  hotels: "Hotels booked direct (4x)",
-  flights: "Flights booked direct (4x)",
-  dining: "Dining (3x)",
-  lyft: "Lyft (5x)",
-  other: "Everything else (1x)",
-  zero: "No points (0x)",
+export type Bucket =
+  | "chase_travel" | "hotels" | "flights" | "dining" | "lyft" | "other" | "zero"
+  | "streaming" | "gas_ev" | "online_groceries" | "vacation_rentals" | "other_travel";
+export const BUCKETS: Bucket[] = [
+  "chase_travel", "hotels", "flights", "dining", "lyft", "other", "zero",
+  "streaming", "gas_ev", "online_groceries", "vacation_rentals", "other_travel",
+];
+/** Buckets that earn differently on Reserve; the rest all fold into 1x "other" there. */
+export const RESERVE_BUCKETS: Bucket[] = ["chase_travel", "hotels", "flights", "dining", "lyft", "other", "zero"];
+
+const BUCKET_NAME: Record<Bucket, string> = {
+  chase_travel: "Chase Travel", hotels: "Hotels booked direct", flights: "Flights booked direct", dining: "Dining", lyft: "Lyft",
+  other: "Everything else", zero: "No points", streaming: "Streaming", gas_ev: "Gas & EV charging", online_groceries: "Online groceries",
+  vacation_rentals: "Vacation rentals", other_travel: "Other travel",
 };
-export const BUCKET_RATE: Record<Bucket, number> = { chase_travel: 8, hotels: 4, flights: 4, dining: 3, lyft: 5, other: 1, zero: 0 };
+
+/** Points per dollar for every bucket, per card product. */
+export type RateTable = Record<Bucket, number>;
+export const RESERVE_RATES: RateTable = {
+  chase_travel: 8, hotels: 4, flights: 4, dining: 3, lyft: 5, other: 1, zero: 0,
+  streaming: 1, gas_ev: 1, online_groceries: 1, vacation_rentals: 1, other_travel: 1,
+};
+export const PREFERRED_RATES: RateTable = {
+  chase_travel: 5, dining: 3, streaming: 3, online_groceries: 3, gas_ev: 3, vacation_rentals: 3,
+  hotels: 2, flights: 2, lyft: 2, other_travel: 2, other: 1, zero: 0,
+};
+export type RateProduct = "sapphire_preferred" | "sapphire_reserve";
+/** Same fallback as getProduct(): unknown or missing products behave like Reserve. */
+export const rateProduct = (product?: string): RateProduct => (getProduct(product ?? "sapphire_reserve").id === "sapphire_preferred" ? "sapphire_preferred" : "sapphire_reserve");
+export const RATE_TABLES: Record<RateProduct, RateTable> = { sapphire_reserve: RESERVE_RATES, sapphire_preferred: PREFERRED_RATES };
+export const ratesFor = (product?: string): RateTable => RATE_TABLES[rateProduct(product)];
+export const bucketRate = (bucket: Bucket, product?: string): number => ratesFor(product)[bucket] ?? 1;
+export const bucketLabel = (bucket: Bucket, product?: string): string => `${BUCKET_NAME[bucket]} (${bucketRate(bucket, product)}x)`;
+/** Reserve has no separate earn rate for the newer buckets, so they count as 1x "other". */
+const foldForReserve = (b: Bucket): Bucket => (RESERVE_BUCKETS.includes(b) ? b : "other");
 
 /** The six lines Chase prints in the rewards summary. */
 export type LineKey = "chase8" | "hotels4" | "flights4" | "dining3" | "all1" | "lyftBonus4";
@@ -143,6 +167,9 @@ export function ruleBucket(desc: string): RuleResult | null {
   if (/CHASE TRAVEL|TRIPCHRG/.test(d)) return hit("chase_travel", "Booked through Chase Travel");
   if (/LYFT/.test(d)) return /CANCEL/.test(d) ? hit("other", "Lyft cancel fee isn't a ride") : hit("lyft", "Lyft ride, bike or Pink");
   if (/DIVVY/.test(d)) return hit("lyft", "Divvy bikes are Lyft");
+  if (/NETFLIX|SPOTIFY|HULU|DISNEY ?PLUS|HBO ?MAX|PEACOCK|PARAMOUNT\+?|YOUTUBE ?(TV|PREMIUM)|APPLE\.COM\/BILL|SIRIUSXM|PANDORA/.test(d)) return hit("streaming", "Streaming service");
+  if (/INSTACART|FRESHDIRECT|THRIVE MARKET|PEAPOD/.test(d)) return hit("online_groceries", "Online grocery service");
+  if (/CHARGEPOINT|EVGO|TESLA SUPERCHARGER|ELECTRIFY AMERICA/.test(d)) return hit("gas_ev", "EV charging");
   if (/DOORDASH|\bDD \*/.test(d)) return hit("dining", "Food delivery counts as dining");
   if (/AIRBNB|VRBO/.test(d)) return hit("other", "Airbnb/VRBO aren't hotels");
   if (/ALASKA AIR|UNITED|AVELO|DELTA|AMERICAN AIR|AA\.COM|SOUTHWEST|JETBLUE|SPIRIT AIR|FRONTIER|AIR CANADA|BRITISH AIRWAYS|LUFTHANSA|AIR FRANCE|KLM|HAWAIIAN AIR/.test(d)) return hit("flights", "Airline booked direct");
@@ -152,7 +179,10 @@ export function ruleBucket(desc: string): RuleResult | null {
   if (/BAKERY|PASTRY/.test(d)) return hit("other", "Bakeries usually earn 1x", "Low");
   if (/CIBO EXPRESS|\bAREAS\b|HUDSON/.test(d)) return hit("other", "Airport grab-and-go earns 1x", "Low");
   if (/STARBUCKS|DUNKIN|COFFEE|CAFE|MCDONALD|CHIPOTLE|RESTAURANT|PIZZA|GRILL|BURGER|SUSHI|TACO/.test(d)) return hit("dining", "Restaurant or café");
-  if (/UBER|VENTRA|\bMTA\b|PARKING|AMAZON|TARGET|WHOLE FOODS|MARIANO|JEWEL|WALGREENS|CVS|COSTCO|SHELL|\bBP\b|EXXON/.test(d)) return hit("other", "Everyday purchase");
+  if (/UBER ?EATS/.test(d)) return hit("other", "Everyday purchase");
+  if (/UBER|VENTRA|\bMTA\b|PARKING/.test(d)) return hit("other_travel", "Rideshare, transit or parking");
+  if (/AMAZON|TARGET|WHOLE FOODS|MARIANO|JEWEL|WALGREENS|CVS|COSTCO/.test(d)) return hit("other", "Everyday purchase");
+  if (/SHELL|\bBP\b|EXXON|CHEVRON|MOBIL\b/.test(d)) return hit("gas_ev", "Gas station");
   return null;
 }
 
@@ -238,13 +268,14 @@ export interface EstTx { id?: string; date: string; postDate: string; amount: nu
 const TRAVEL_BUCKETS: Bucket[] = ["flights", "hotels", "chase_travel", "lyft", "other"];
 
 /**
- * Six Chase lines for a set of transactions (one cycle).
+ * Reserve's six Chase lines for a set of transactions (one cycle). Newer buckets fold into "other" first.
  * $300 travel credits strip points from the purchase they offset (the matching same-amount
  * purchase, else the latest earlier travel purchase). On Lyft only the 1x base is removed.
  * Each line is rounded away from zero once — never per transaction.
  */
-export function computeLines(txs: EstTx[]): Lines {
-  const dollars: Record<Bucket, number> = { chase_travel: 0, hotels: 0, flights: 0, dining: 0, lyft: 0, other: 0, zero: 0 };
+export function computeLines(rawTxs: EstTx[]): Lines {
+  const txs = rawTxs.map((t) => (t.bucket && foldForReserve(t.bucket) !== t.bucket ? { ...t, bucket: foldForReserve(t.bucket) } : t));
+  const dollars: Record<Bucket, number> = { chase_travel: 0, hotels: 0, flights: 0, dining: 0, lyft: 0, other: 0, zero: 0, streaming: 0, gas_ev: 0, online_groceries: 0, vacation_rentals: 0, other_travel: 0 };
   let lyftBaseOff = 0;
   for (const t of txs) if ((t.kind === "sale" || t.kind === "return") && t.bucket) dollars[t.bucket] += -t.amount;
   const purchases = txs.filter((t) => t.kind === "sale" && t.bucket && TRAVEL_BUCKETS.includes(t.bucket));
@@ -266,6 +297,21 @@ export function computeLines(txs: EstTx[]): Lines {
     lyftBonus4: away(dollars.lyft * 4),
   };
 }
+
+/**
+ * Estimated points for a set of transactions on any product. Reserve uses the six Chase lines;
+ * Preferred has no printed lines, so dollars are summed per earn rate and rounded away from zero once per rate.
+ */
+export function estimatePoints(txs: EstTx[], product?: string): number {
+  if (rateProduct(product) === "sapphire_reserve") return linesTotal(computeLines(txs));
+  const rates = ratesFor(product);
+  const dollarsByRate = new Map<number, number>();
+  for (const t of txs) if ((t.kind === "sale" || t.kind === "return") && t.bucket) dollarsByRate.set(rates[t.bucket], (dollarsByRate.get(rates[t.bucket]) ?? 0) - t.amount);
+  let total = 0;
+  for (const [rate, dollars] of dollarsByRate) total += roundAway(dollars * rate);
+  return total;
+}
+const roundAway = (n: number) => (Math.abs(n) < 1e-9 ? 0 : n > 0 ? Math.ceil(n - 1e-9) : -Math.ceil(-n - 1e-9));
 export const linesTotal = (l: Partial<Lines>) => LINES.reduce((s, k) => s + (l[k] ?? 0), 0);
 
 /** Which buckets feed each statement line (for flagging transactions after a true-up). */
@@ -334,12 +380,12 @@ export interface PointsBase { available: number; pending: number; asOf: string; 
 export interface PointsSplit { available: number; pending: number; estimated: boolean }
 
 /** Display-only split: pending rolls into available on each statement close date after the base. */
-export function splitPoints(base: PointsBase, txs: EstTx[], closeDay: number, today: string): PointsSplit {
+export function splitPoints(base: PointsBase, txs: EstTx[], closeDay: number, today: string, product?: string): PointsSplit {
   let available = base.available, carried = base.pending, estimated = false, prev = base.asOf;
   const after = txs.filter((t) => t.postDate > base.asOf);
   for (const c of closeDatesBetween(closeDay, base.asOf, today)) {
-    available += carried + linesTotal(computeLines(after.filter((t) => t.postDate > prev && t.postDate <= c)));
+    available += carried + estimatePoints(after.filter((t) => t.postDate > prev && t.postDate <= c), product);
     carried = 0; prev = c; estimated = true;
   }
-  return { available, pending: carried + linesTotal(computeLines(after.filter((t) => t.postDate > prev))), estimated };
+  return { available, pending: carried + estimatePoints(after.filter((t) => t.postDate > prev), product), estimated };
 }

@@ -1,4 +1,4 @@
-import { BUCKETS, LINES, computeLines, merchantKey, type Bucket, type EstTx, type Lines } from "./points";
+import { RESERVE_BUCKETS, LINES, computeLines, merchantKey, type Bucket, type EstTx, type Lines } from "./points";
 
 export interface ReconTx extends EstTx {
   id: string;
@@ -7,6 +7,7 @@ export interface ReconTx extends EstTx {
 }
 
 export type Reconciliation =
+  | { kind: "skipped"; lines: Lines }
   | { kind: "matched"; lines: Lines }
   | { kind: "off"; lines: Lines }
   | { kind: "learned"; lines: Lines; merchant: string; merchantKey: string; bucket: Bucket; ids: string[] };
@@ -36,7 +37,8 @@ export function reconcileStatement(txs: ReconTx[], chase: Lines): Reconciliation
     if (!first) continue;
     const ids = group.map((tx) => tx.id);
     const affected = new Set(ids);
-    for (const bucket of BUCKETS) {
+    // Reserve-only: the newer buckets are 1x like "other", so trying them would only create false ambiguity.
+    for (const bucket of RESERVE_BUCKETS) {
       if (group.every((tx) => tx.bucket === bucket)) continue;
       const moved = txs.map((tx) => affected.has(tx.id) ? { ...tx, bucket } : tx);
       const lines = computeLines(moved);

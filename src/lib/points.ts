@@ -167,7 +167,7 @@ export function ruleBucket(desc: string): RuleResult | null {
   if (/CHASE TRAVEL|TRIPCHRG/.test(d)) return hit("chase_travel", "Booked through Chase Travel");
   if (/LYFT/.test(d)) return /CANCEL/.test(d) ? hit("other", "Lyft cancel fee isn't a ride") : hit("lyft", "Lyft ride, bike or Pink");
   if (/DIVVY/.test(d)) return hit("lyft", "Divvy bikes are Lyft");
-  if (/NETFLIX|SPOTIFY|HULU|DISNEY ?PLUS|HBO ?MAX|PEACOCK|PARAMOUNT\+?|YOUTUBE ?(TV|PREMIUM)|APPLE\.COM\/BILL|SIRIUSXM|PANDORA/.test(d)) return hit("streaming", "Streaming service");
+  if (/NETFLIX|SPOTIFY|HULU|DISNEY ?PLUS|HBO ?MAX|PEACOCK|PARAMOUNT\+?|YOUTUBE ?(TV|PREMIUM)|SIRIUSXM|PANDORA/.test(d)) return hit("streaming", "Streaming service");
   if (/INSTACART|FRESHDIRECT|THRIVE MARKET|PEAPOD/.test(d)) return hit("online_groceries", "Online grocery service");
   if (/CHARGEPOINT|EVGO|TESLA SUPERCHARGER|ELECTRIFY AMERICA/.test(d)) return hit("gas_ev", "EV charging");
   if (/DOORDASH|\bDD \*/.test(d)) return hit("dining", "Food delivery counts as dining");

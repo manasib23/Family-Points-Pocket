@@ -98,3 +98,10 @@ describe("Reserve totals are identical for the new buckets", () => {
     }
   });
 });
+
+describe("ambiguous Apple billing is not streaming", () => {
+  it.each(["APPLE.COM/BILL", "APPLE.COM/BILL 866-712-7753 CA"])("%s falls through to the normal flow", (desc) => {
+    expect(ruleBucket(desc)?.bucket).not.toBe("streaming");
+    expect(ruleBucket(desc)).toBeNull();
+  });
+});

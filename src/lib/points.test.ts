@@ -199,3 +199,16 @@ describe("credit label memory", () => {
     expect(r.unmatched).toEqual([]);
   });
 });
+
+import { newestFirst } from "./points";
+describe("newestFirst", () => {
+  it("sorts by post date, newest first, falling back to transaction date", () => {
+    const rows = [
+      { id: "a", date: "2026-08-02", post_date: "2026-08-03" },
+      { id: "b", date: "2026-11-19", post_date: null },
+      { id: "c", date: "2026-09-05", post_date: "2026-09-06" },
+    ];
+    expect(newestFirst(rows).map((r) => r.id)).toEqual(["b", "c", "a"]);
+    expect(rows.map((r) => r.id)).toEqual(["a", "b", "c"]);
+  });
+});

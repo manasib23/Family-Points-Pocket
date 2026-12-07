@@ -15,7 +15,7 @@ import { CsvUpload } from "@/components/csv-upload";
 import { CreditSummary } from "@/components/credit-summary";
 import { UploadProgress } from "@/components/upload-progress";
 import { loadPointsSplit, correctBucket, importRows, loadTx, saveStatement, type MatchInput, type MatchedCredit, type TxRow } from "@/lib/activity";
-import { localDate, BUCKETS, bucketLabel, LINES, LINE_LABEL, linesTotal, parseStatementText, parsePdfCredits, type Bucket, type Lines } from "@/lib/points";
+import { localDate, newestFirst, BUCKETS, bucketLabel, LINES, LINE_LABEL, linesTotal, parseStatementText, parsePdfCredits, type Bucket, type Lines } from "@/lib/points";
 
 export const Route = createFileRoute("/_authenticated/activity")({
   head: () => ({ meta: [{ title: "Upload Chase activity — Family Card Perks" }, { name: "description", content: "Upload Chase activity and statements to estimate points and track credits." }, { property: "og:title", content: "Upload Chase activity — Family Card Perks" }, { property: "og:description", content: "Upload Chase activity and statements to estimate points and track credits." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -189,7 +189,7 @@ function PdfUpload({ card, d, onDone }: { card: Card; d: FamilyData; onDone: () 
 }
 
 function TxList({ card, d, rows, loading, onDone }: { card: Card; d: FamilyData; rows: TxRow[]; loading: boolean; onDone: () => Promise<void> }) {
-  const purchases = rows.filter((r) => ["Sale", "Return"].includes(r.tx_type ?? ""));
+  const purchases = newestFirst(rows.filter((r) => ["Sale", "Return"].includes(r.tx_type ?? "")));
   const list = purchases.slice(0, 200);
   async function change(r: TxRow, b: Bucket) {
     try { await correctBucket(card, d.familyId, r, b); toast.success("Saved — we'll remember this place"); await onDone(); }
@@ -201,6 +201,7 @@ function TxList({ card, d, rows, loading, onDone }: { card: Card; d: FamilyData;
   return (
     <section className="tile space-y-3 p-5">
       <h2 className="text-2xl">All purchases ({purchases.length})</h2>
+      <p className="text-base text-muted-foreground">Newest first{purchases.length > list.length ? ` · showing the latest ${list.length}` : ""}</p>
       <ul className="divide-y divide-border">
         {list.map((r) => (
           <li key={r.id} className="space-y-1 py-3">

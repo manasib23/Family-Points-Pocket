@@ -389,3 +389,8 @@ export function splitPoints(base: PointsBase, txs: EstTx[], closeDay: number, to
   }
   return { available, pending: carried + estimatePoints(after.filter((t) => t.postDate > prev), product), estimated };
 }
+
+/** Newest purchases first, by post date (falling back to transaction date), as shown in "See how we counted". */
+export function newestFirst<T extends { date: string; post_date: string | null }>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => (b.post_date ?? b.date).localeCompare(a.post_date ?? a.date) || b.date.localeCompare(a.date));
+}
